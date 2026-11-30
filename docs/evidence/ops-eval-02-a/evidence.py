@@ -15,6 +15,7 @@ PROTECTED = (
     "s2_handoff_receipts", "s3_diagnoses", "s3_handoff_queue_entries", "s3_handoff_receipts",
 )
 PROVIDER_TABLES = ("assistant_runtime_spends", "ar02_live_dispatches")
+SCOPE_SEED_TABLES = {"route_scope_policies", "principal_scope_grants"}
 
 
 def canonical(value):
@@ -59,11 +60,15 @@ def capture(trial, session, order_id):
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        protected = {}
+        protected, scope_seed = {}, {}
         for table in PROTECTED:
             if table in names:
                 entries = rows(db, f"SELECT * FROM {table}")
                 protected[table] = {"count": len(entries), "sha256": digest(sorted(map(canonical, entries)))}
+                if table in SCOPE_SEED_TABLES:
+                    # Equivalent fixture resets may occur in different seconds.
+                    policy_facts = [{k: v for k, v in entry.items() if k != "updated_at"} for entry in entries]
+                    scope_seed[table] = {"count": len(entries), "policy_sha256": digest(sorted(map(canonical, policy_facts)))}
         runs = rows(db, "SELECT * FROM task_runs WHERE session_id=? ORDER BY created_at,run_id", (session,))
         calls = decode_rows(rows(db, """
             SELECT c.* FROM assistant_calls c JOIN task_runs r ON r.run_id=c.run_id
@@ -122,6 +127,7 @@ def capture(trial, session, order_id):
             "evidence": evidence,
             "business": business,
             "protected": protected,
+            "scope_seed": scope_seed,
             "provider_ledger_counts": {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
                                        for table in PROVIDER_TABLES if table in names},
         }

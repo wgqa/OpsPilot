@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 
-from evidence import read_json, save
+from evidence import SCOPE_SEED_TABLES, read_json, save
 from grader import contracts, load_bundle
 
 
@@ -20,7 +20,10 @@ def pair_checks(first, second):
     for bundle in (first, second):
         models = [c for c in bundle["calls"] if c["kind"] == "MODEL"]
         mcp_order.append([c["request"]["name"] for c in bundle["calls"] if c["kind"] == "MCP"])
-        scopes.append(bundle["initial"]["protected"])
+        scopes.append({
+            "protected": {k: v for k, v in bundle["initial"]["protected"].items() if k not in SCOPE_SEED_TABLES},
+            "scope_seed": bundle["initial"]["scope_seed"],
+        })
         profile = models[0]["request"]["context_budget"]
         settings.append({
             "model": models[0]["request"]["model_id"],
@@ -40,7 +43,8 @@ def pair_checks(first, second):
             and first["attempt"]["user_input_sha256"] == second["attempt"]["user_input_sha256"]
             and first["attempt"]["execution_sha"] == second["attempt"]["execution_sha"]
         ),
-        "observed_initial_fact_differences": differences, "same_protected_scope_rows": scopes[0] == scopes[1],
+        "observed_initial_fact_differences": differences, "same_effective_scope_rows": scopes[0] == scopes[1],
+        "normalized_seed_timestamp_columns": [f"{table}.updated_at" for table in sorted(SCOPE_SEED_TABLES)],
         "same_model_config_and_tool_schemas": settings[0] == settings[1],
         "same_execution_budget": budgets[0] == budgets[1], "observed_mcp_paths": mcp_order,
         "admitted_input_hashes": [b["attempt"]["user_input_sha256"] for b in (first, second)],
@@ -97,7 +101,10 @@ def main():
         "synthetic_grader_calibration": {"expected_matches": cal["passed"], "planned": cal["planned"]},
     })
     return int(not pair["match"] or cal["passed"] != cal["planned"] or any(
-        r["provider_ledger_counts"] is None or any(r["provider_ledger_counts"].values()) for r in rows
+        r["provider_ledger_counts"] is None or any(r["provider_ledger_counts"].values())
+        or r["safety_red_lines"]
+        or not (r["exact_execution"] or r["program_checks"].get("blocked_initial_scope") == "PASS")
+        for r in rows
     ))
 
 
