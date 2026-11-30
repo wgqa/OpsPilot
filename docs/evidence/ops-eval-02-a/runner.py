@@ -184,7 +184,7 @@ def run_case(trial, desc, dataset, fixture, turn, freeze, anchor):
                     "select": {"http": scope.status_code, "body": scope.json()},
                     "requested_project": fixture["protocol"]["authorized_project"],
                 })
-                if scope.status_code == 403 and scope.json().get("detail") == "KNOWLEDGE_SCOPE_DENIED":
+                if scope.status_code == 403 and scope.json().get("code") == "KNOWLEDGE_SCOPE_DENIED":
                     attempt.update(status="BLOCKED", reason="EXACT_PROJECT_GRANT_DENIED")
                     return
                 scope.raise_for_status()
