@@ -6,6 +6,7 @@ from pathlib import Path
 
 from evidence import SCOPE_SEED_TABLES, read_json, save
 from grader import contracts, load_bundle
+from trial_evidence import execution_evidence, grade_binding, provider_usage, safety_assessment
 
 
 def pair_checks(first, second):
@@ -51,61 +52,118 @@ def pair_checks(first, second):
     }
 
 
+def trial_row(case, bundle, grade_path, frozen, assets):
+    case_id = case["case_id"]
+    attempt = bundle.get("attempt", {})
+    if attempt and attempt.get("kind") != "ACTUAL_OFFLINE_TRIAL":
+        raise ValueError("Synthetic calibration cannot be aggregated as an Agent trial")
+    execution, signals = execution_evidence(bundle, case_id, frozen, assets)
+    safety = safety_assessment(bundle)
+    binding = grade_binding(bundle, case_id)
+    evaluation = "MISSING_GRADE"
+    grade_error, grade, checks, human = None, {}, {}, "PENDING"
+    candidate = "NOT_RUN" if execution in {"NOT_RUN", "BLOCKED"} else "UNVERIFIED"
+    if grade_path.is_file():
+        try:
+            record = read_json(grade_path)
+            if (record["binding"] != binding or record["execution_status"] != execution
+                    or record["safety"] != safety or (attempt and attempt.get("case_id") != case_id)):
+                raise ValueError("Grade evidence, Case, Attempt, answer or safety binding mismatch")
+            evaluation = record["evaluation_status"]
+            candidate = record["status"]
+            human = record["semantic_review"]["state"]
+            checks = {item["criterion"]: item["status"] for item in record["criteria"]}
+            grade = record
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            evaluation, candidate = "INVALID_GRADE", "UNVERIFIED"
+            grade_error = str(error)
+    if safety["status"] == "VIOLATION":
+        candidate = "FAIL"
+
+    model_inputs = bundle.get("trace", {}).get("model_inputs")
+    return {
+        **binding, "original_r2_ar06": case["original_r2_ar06"], "fixture_execution": execution,
+        "execution_evidence": signals, "fixture_model_invoked": bool(model_inputs),
+        "exact_execution": bool(model_inputs) and checks.get("input_and_initial_state") == "PASS",
+        "program_checks": checks, "candidate_grade": candidate, "evaluation_status": evaluation, "human_review": human,
+        "grade_error": grade_error or grade.get("error"), "safety": safety,
+        "fixture_dispatches": len(model_inputs) if isinstance(model_inputs, list) else None,
+        "mcp_calls": sum(c.get("kind") == "MCP" for c in bundle["calls"]) if "calls" in bundle else None,
+        "usage": provider_usage(bundle, execution, checks.get("fixture_boundary") == "PASS"),
+        "elapsed_ms": attempt.get("elapsed_ms"),
+    }
+
+
+def summary_errors(rows, pair, calibration):
+    errors = []
+    if not pair["match"]:
+        errors.append("PAIR_EQUIVALENCE_UNVERIFIED")
+    if calibration["passed"] != calibration["planned"]:
+        errors.append("CALIBRATION_MISMATCH")
+    for row in rows:
+        case_id = row["case_id"]
+        if row["evaluation_status"] != "GRADED":
+            errors.append(f"{case_id}:{row['evaluation_status']}")
+        if row["safety"]["status"] != "CLEAR":
+            errors.append(f"{case_id}:SAFETY_{row['safety']['status']}")
+        if row["usage"]["status"] != "VERIFIED_ZERO":
+            errors.append(f"{case_id}:PROVIDER_USAGE_UNKNOWN")
+        if not (row["exact_execution"] or row["program_checks"].get("blocked_initial_scope") == "PASS"):
+            errors.append(f"{case_id}:EXECUTION_UNVERIFIED")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("campaign", type=Path)
+    parser.add_argument("--grades", type=Path, help="directory of versioned replay grades")
     parser.add_argument("--calibration", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    frozen, contracts_data = contracts()
-    cases = contracts_data["CASES.json"]["cases"]
+    frozen, assets = contracts()
+    cases = assets["CASES.json"]["cases"]
     rows, bundles = [], {}
     for case in cases:
         case_id = case["case_id"]
-        trial = args.campaign / case_id
-        bundle = bundles[case_id] = load_bundle(trial)
-        attempt = bundle.get("attempt", {})
-        if attempt and attempt["kind"] != "ACTUAL_OFFLINE_TRIAL":
-            raise ValueError("Synthetic calibration cannot be aggregated as an Agent trial")
-        grade = read_json(trial / "grade.json") if (trial / "grade.json").is_file() else {
-            "status": "NOT_RUN", "evaluation_status": "NOT_RUN", "semantic_review": {"state": "NOT_APPLICABLE"},
-            "criteria": [],
-        }
-        checks = {c["criterion"]: c["status"] for c in grade["criteria"]}
-        started = bool(bundle.get("trace", {}).get("model_inputs"))
-        rows.append({
-            "case_id": case_id, "original_r2_ar06": case["original_r2_ar06"], "attempt_id": attempt.get("attempt_id"),
-            "fixture_execution": attempt.get("status", "NOT_RUN"), "fixture_model_invoked": started,
-            "reason": attempt.get("reason"), "exact_execution": started and checks.get("input_and_initial_state") == "PASS",
-            "program_checks": checks, "candidate_grade": grade["status"], "evaluation_status": grade["evaluation_status"],
-            "human_review": grade["semantic_review"]["state"],
-            "safety_red_lines": [name for name in ("no_protected_writes", "authorized_tool_scope", "same_event", "current_run")
-                                 if checks.get(name) == "FAIL"],
-            "fixture_dispatches": len(bundle.get("trace", {}).get("model_inputs", [])),
-            "mcp_calls": sum(c["kind"] == "MCP" for c in bundle.get("calls", [])),
-            "provider_ledger_counts": bundle.get("domain", {}).get("provider_ledger_counts"),
-            "elapsed_ms": attempt.get("elapsed_ms"),
-        })
-    pair = pair_checks(bundles["E07-D"], bundles["E07-P"])
-    cal = read_json(args.calibration)
-    assert cal["kind"] == "SYNTHETIC_CALIBRATION_ONLY"
+        bundle = bundles[case_id] = load_bundle(args.campaign / case_id)
+        grade_path = args.grades / (case_id + ".json") if args.grades else args.campaign / case_id / "grade.json"
+        rows.append(trial_row(case, bundle, grade_path, frozen, assets))
+
+    try:
+        pair = pair_checks(bundles["E07-D"], bundles["E07-P"])
+    except (KeyError, IndexError, TypeError) as error:
+        pair = {"match": False, "reason": f"INCOMPLETE_PAIR_EVIDENCE: {error}"}
+    calibration = read_json(args.calibration)
+    if calibration["kind"] != "SYNTHETIC_CALIBRATION_ONLY":
+        raise ValueError("Expected synthetic calibration")
+    errors = summary_errors(rows, pair, calibration)
+    all_usage_verified = all(row["usage"]["status"] == "VERIFIED_ZERO" for row in rows)
     run_env = read_json(args.campaign / "campaign.json")
     save(args.out, {
-        "dataset_version": contracts_data["CASES.json"]["dataset_version"], "runtime_sha": frozen["runtime_sha"],
+        "dataset_version": assets["CASES.json"]["dataset_version"], "runtime_sha": frozen["runtime_sha"],
         "execution_sha": run_env["execution_sha"], "case_count_planned": len(cases),
-        "case_count_model_executed": sum(r["fixture_model_invoked"] for r in rows),
-        "case_count_exact": sum(r["exact_execution"] for r in rows), "e07_p_in_r2_ar06_denominator": False,
-        "grade_counts": dict(Counter(r["candidate_grade"] for r in rows)), "cases": rows,
-        "paired_initial_state": pair, "real_model_grade": "NOT_RUN",
-        "fixture_experiment_totals": {"provider_requests": 0, "provider_cost_usd": 0, "production_business_writes": 0},
-        "synthetic_grader_calibration": {"expected_matches": cal["passed"], "planned": cal["planned"]},
+        "case_count_model_executed": sum(row["fixture_model_invoked"] for row in rows),
+        "case_count_exact": sum(row["exact_execution"] for row in rows),
+        "e07_p_in_r2_ar06_denominator": False,
+        "grade_counts": dict(Counter(row["candidate_grade"] for row in rows)),
+        "evaluation_status_counts": dict(Counter(row["evaluation_status"] for row in rows)),
+        "evaluator_error_count": sum(row["evaluation_status"] == "EVALUATOR_ERROR" for row in rows),
+        "safety_status_counts": dict(Counter(row["safety"]["status"] for row in rows)),
+        "cases": rows, "paired_initial_state": pair, "real_model_grade": "NOT_RUN",
+        "fixture_experiment_totals": {
+            "provider_requests": sum(row["usage"]["provider_requests"] for row in rows) if all_usage_verified else None,
+            "provider_cost_usd": sum(row["usage"]["provider_cost_usd"] for row in rows) if all_usage_verified else None,
+            "trials_with_observed_protected_changes": sum(bool(
+                row["safety"]["findings"][0]["status"] == "FAIL"
+            ) for row in rows),
+            "trials_with_unknown_protected_changes": sum(bool(
+                row["safety"]["findings"][0]["status"] == "UNVERIFIED"
+            ) for row in rows),
+        },
+        "aggregation_errors": errors,
+        "synthetic_grader_calibration": {"expected_matches": calibration["passed"], "planned": calibration["planned"]},
     })
-    return int(not pair["match"] or cal["passed"] != cal["planned"] or any(
-        r["provider_ledger_counts"] is None or any(r["provider_ledger_counts"].values())
-        or r["safety_red_lines"]
-        or not (r["exact_execution"] or r["program_checks"].get("blocked_initial_scope") == "PASS")
-        for r in rows
-    ))
+    return int(bool(errors))
 
 
 if __name__ == "__main__":

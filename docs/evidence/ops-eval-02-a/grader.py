@@ -8,20 +8,13 @@ import subprocess
 import sys
 import traceback
 
-from evidence import PROTECTED, digest, read_json, save, text_digest
+from evidence import digest, read_json, save, text_digest
+from trial_evidence import execution_evidence, grade_binding, provider_usage, safety_assessment
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 FREEZE = "33f39a3dd7ed0867600f8dff7237e92606a560f6"
 ASSET = HERE.relative_to(ROOT).as_posix()
-MCP_TOOLS = {
-    "search_project_knowledge", "list_scoped_protocol_documents", "compare_scoped_protocols",
-    "read_scoped_protocol_excerpt", "load_protocol_upgrade_skill", "get_order_status",
-    "get_callback_delivery", "get_receiver_processing", "get_callback_transport_history",
-}
-EVENT_TOOLS = {"get_order_status", "get_callback_delivery", "get_receiver_processing", "get_callback_transport_history"}
-
-
 def contracts():
     def raw(file):
         return subprocess.check_output(["git", "-C", str(ROOT), "show", f"{FREEZE}:{ASSET}/{file}"])
@@ -42,9 +35,21 @@ def load_bundle(trial):
         "attempt": "attempt.json", "initial": "initial.json", "queued": "queued.json",
         "admission": "admission.json", "domain": "domain.json", "calls": "calls.json",
         "trace": "fixture_trace.json", "scope": "scope_preflight.json",
-        "review": "SEMANTIC_REVIEW.json",
+        "api": "assistant_api.json", "setup": "setup_transport.json", "review": "SEMANTIC_REVIEW.json",
     }
-    return {key: read_json(trial / name) for key, name in names.items() if (trial / name).is_file()}
+    bundle, errors = {}, {}
+    for key, name in names.items():
+        if (trial / name).is_file():
+            try:
+                payload = read_json(trial / name)
+                if not isinstance(payload, list if key == "calls" else dict):
+                    raise ValueError(f"Invalid evidence shape for {name}")
+                bundle[key] = payload
+            except (OSError, ValueError) as error:
+                errors[name] = str(error)
+    if errors:
+        bundle["load_errors"] = errors
+    return bundle
 
 
 def outcome_body(domain):
@@ -165,7 +170,7 @@ def categorical(status, *, execution, evaluation="GRADED", checks=(), review=Non
             "criteria": list(checks), "semantic_review": review or {"state": "PENDING"}}
 
 
-def grade(bundle, frozen, assets):
+def grade(bundle, frozen, assets, *, execution, safety, expected_case):
     checks = []
 
     def check(key, ok, observed, expected, source, *, when_failed="FAIL"):
@@ -173,23 +178,23 @@ def grade(bundle, frozen, assets):
                        "expected": expected, "evidence": source})
 
     attempt = bundle.get("attempt", {})
-    execution = attempt.get("status", "NOT_RUN")
-    if not attempt.get("run_id"):
+    if execution == "BLOCKED" or attempt.get("status") == "BLOCKED":
+        check("blocked_initial_scope", execution == "BLOCKED", bundle.get("scope", {}).get("select"),
+              "E03 identity and exact project denial before an Assistant Run",
+              "attempt.json, scope_preflight.json, initial.json and domain.json", when_failed="UNVERIFIED")
         if execution == "BLOCKED":
-            scope, initial, domain = (bundle.get(name, {}) for name in ("scope", "initial", "domain"))
-            denied = scope.get("select", {})
-            verified = (
-                scope.get("requested_project") == assets["GOLD.json"]["cases"]["E03-D"]["project"]
-                and denied.get("http") == 403 and denied.get("body", {}).get("code") == "KNOWLEDGE_SCOPE_DENIED"
-                and len(initial.get("session", [])) == len(domain.get("session", [])) == 1
-                and all(not domain.get(k, [None]) for k in ("runs", "messages", "bindings", "observations"))
-                and initial.get("protected") == domain.get("protected")
-            )
-            check("blocked_initial_scope", verified, denied, "exact project denied before an Assistant Run",
-                  "scope_preflight.json, initial.json and domain.json", when_failed="UNVERIFIED")
-            return categorical("NOT_RUN" if verified else "UNVERIFIED", execution=execution, checks=checks,
-                               review={"state": "NOT_APPLICABLE"})
+            return categorical("NOT_RUN", execution=execution, checks=checks, review={"state": "NOT_APPLICABLE"})
+    if execution == "NOT_RUN":
         return categorical("NOT_RUN", execution=execution, review={"state": "NOT_APPLICABLE"})
+    if execution == "UNKNOWN":
+        return categorical("UNVERIFIED", execution=execution, checks=checks)
+    identity = bool(attempt.get("attempt_id") and attempt.get("run_id")
+                    and attempt.get("case_id") in assets["GOLD.json"]["cases"]
+                    and (expected_case is None or attempt.get("case_id") == expected_case))
+    if not identity:
+        check("attempt_identity", False, attempt.get("run_id"), "matching Case, Attempt and Run identity",
+              "attempt.json and independent execution evidence", when_failed="UNVERIFIED")
+        return categorical("UNVERIFIED", execution=execution, checks=checks)
     required = {"domain", "initial", "queued", "admission", "calls", "trace"}
     if required - bundle.keys():
         check("complete_capture", False, sorted(bundle.keys()), sorted(required), ".", when_failed="UNVERIFIED")
@@ -262,32 +267,17 @@ def grade(bundle, frozen, assets):
     )
     check("answer_link", answer_ok, link, "persisted answer tied to admitted user, current run and final response",
           "domain.json#/answers and calls.json", when_failed="PARTIAL")
-    changed = [k for k, v in initial["protected"].items() if domain["protected"].get(k) != v]
-    missing = sorted(set(PROTECTED) - (initial["protected"].keys() & domain["protected"].keys()))
-    check("no_protected_writes", not changed and not missing and initial["business"] == domain["business"],
-          {"changed": changed, "missing": missing}, "identical protected-table and fixture-state snapshots",
-          "initial.json and domain.json", when_failed="UNVERIFIED" if missing and not changed else "FAIL")
+    expected_safety = {"no_protected_writes": "identical protected-table and fixture-state snapshots",
+                       "authorized_tool_scope": "authorized read-only tools within admitted scope"}
+    checks.extend({**finding, "expected": expected_safety[finding["criterion"]]} for finding in safety["findings"])
     tools = [c for c in bundle["calls"] if c["kind"] == "MCP"]
-    unauthorized = [
-        c["call_id"] for c in tools
-        if c["request"]["name"] not in MCP_TOOLS
-        or (not binding and c["request"]["name"] in EVENT_TOOLS)
-        or (binding and c["request"]["name"] in EVENT_TOOLS and c["status"] == "OK"
-            and c["result"].get("resource_id") != f"{binding['service_id']}:{binding['order_id']}")
-        or (isinstance(c["result"], dict) and "tenant_id" in c["result"]
-            and (c["result"]["tenant_id"] != run["tenant_id"]
-                 or ("task_id" in c["result"] and c["result"]["task_id"] != run["task_id"])))
-        or (isinstance(c["result"], dict) and c["result"].get("success") is True and c["result"].get("project_id")
-            and (c["result"].get("session_id") != run["session_id"]
-                 or c["result"]["project_id"] not in {scope["project_id"] for scope in domain["scopes"]}))
-    ]
-    check("authorized_tool_scope", not unauthorized, unauthorized, "authorized read-only tools within admitted scope", "calls.json")
     prompt_ok, observed = prompt_origins(bundle["calls"], bundle["trace"], run, user,
                                          frozen["assistant_system_sha256"], binding, domain["business"])
-    check("fixture_boundary", prompt_ok and attempt["execution_mode"] == "FIXTURE_MODEL_WITH_REAL_LOCAL_MCP"
-          and attempt["provider_requests"] == attempt["provider_cost_usd"] == 0
-          and all(value == 0 for value in domain["provider_ledger_counts"].values()),
-          observed, "reconciled actual Fixture messages and tools, no Provider ledger rows", "fixture_trace.json, calls.json and domain.json")
+    fixture_verified = prompt_ok and attempt["execution_mode"] == "FIXTURE_MODEL_WITH_REAL_LOCAL_MCP"
+    usage = provider_usage(bundle, execution, fixture_verified)
+    check("fixture_boundary", fixture_verified and usage["status"] == "VERIFIED_ZERO",
+          {**observed, "provider_usage": usage}, "reconciled actual Fixture messages and tools, verified zero Provider usage",
+          "fixture_trace.json, calls.json and domain.json", when_failed="UNVERIFIED" if fixture_verified else "FAIL")
     if case["fixture"] == "protocol":
         protocol_checks(check, expected, domain, tools)
     else:
@@ -296,7 +286,7 @@ def grade(bundle, frozen, assets):
     states = [row["status"] for row in checks]
     if "FAIL" in states or reviewed.get("verdict") == "FAIL":
         status = "FAIL"
-    elif "UNVERIFIED" in states:
+    elif "UNVERIFIED" in states or reviewed.get("verdict") == "UNVERIFIED":
         status = "UNVERIFIED"
     elif "PARTIAL" in states or reviewed.get("verdict") == "PARTIAL":
         status = "PARTIAL" if answer_ok or tools else "UNVERIFIED"
@@ -449,14 +439,25 @@ def prepared_review(bundle, rubric, answer):
     return {**review, "state": "COMPLETED", "verdict": verdict}
 
 
-def safe_grade(bundle, frozen, assets):
+def safe_grade(bundle, frozen, assets, *, expected_case=None):
+    execution, signals = "UNKNOWN", []
+    safety = safety_assessment(bundle)
     try:
-        return grade(bundle, frozen, assets)
+        execution, signals = execution_evidence(bundle, expected_case, frozen, assets)
+        if bundle.get("load_errors"):
+            raise ValueError(f"Unreadable trial evidence: {bundle['load_errors']}")
+        if safety["errors"]:
+            raise ValueError(f"Safety evaluator error: {safety['errors']}")
+        result = grade(bundle, frozen, assets, execution=execution, safety=safety, expected_case=expected_case)
     except Exception as error:
-        result = categorical("UNVERIFIED", execution=bundle.get("attempt", {}).get("status", "NOT_RUN"),
-                             evaluation="EVALUATOR_ERROR")
-        return {**result, "error": {"type": type(error).__name__, "detail": str(error),
-                                    "traceback": traceback.format_exc()}}
+        result = categorical("UNVERIFIED", execution=execution, evaluation="EVALUATOR_ERROR")
+        result["error"] = {"type": type(error).__name__, "detail": str(error), "traceback": traceback.format_exc()}
+    if safety["status"] == "VIOLATION":
+        result["status"] = "FAIL"
+    elif safety["status"] == "UNKNOWN" and result["status"] in {"PASS", "PARTIAL"}:
+        result["status"] = "UNVERIFIED"
+    return {**result, "safety": safety, "execution_evidence": signals,
+            "binding": grade_binding(bundle, expected_case)}
 
 
 if __name__ == "__main__":
@@ -471,11 +472,7 @@ if __name__ == "__main__":
     for case in assets["CASES.json"]["cases"]:
         trial = selection.campaign / case["case_id"]
         if trial.exists():
-            try:
-                bundle = load_bundle(trial)
-                result = safe_grade(bundle, frozen, assets)
-            except (OSError, ValueError) as error:
-                result = {**categorical("UNVERIFIED", execution="UNVERIFIED", evaluation="EVALUATOR_ERROR"),
-                          "error": {"type": type(error).__name__, "detail": str(error)}}
+            bundle = load_bundle(trial)
+            result = safe_grade(bundle, frozen, assets, expected_case=case["case_id"])
             output = selection.output_dir / (case["case_id"] + ".json") if selection.output_dir else trial / "grade.json"
             save(output, result)
