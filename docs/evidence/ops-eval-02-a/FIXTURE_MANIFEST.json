@@ -1,0 +1,39 @@
+{
+  "fixture_version": "ops-eval-02-a/v1",
+  "common": {
+    "tenant_id": "tenant-a",
+    "actor_id": "support-a",
+    "baseline_fixture": "S1_POS",
+    "fresh_session_prior_messages": 0,
+    "model_mode": "FIXTURE",
+    "model_id": "deepseek-flash",
+    "context_strategy": "HYBRID",
+    "context_window_tokens": 16384,
+    "context_input_budget_tokens": 12000,
+    "context_output_reserve_tokens": 512,
+    "context_safety_margin_tokens": 1024
+  },
+  "protocol": {
+    "authorized_project": "orders-async-demo",
+    "task_binding": null,
+    "catalog": "knowledge/assistant-access.json",
+    "document_ids": ["callback-retry-contract", "callback-retry-contract-v2"]
+  },
+  "event_pair": {
+    "order_id": "pilot-synthetic-order",
+    "contract_version": 2,
+    "event_id": "event-00000000-0000-4000-8000-000000000001",
+    "transport_id": "request-00000000-0000-4000-8000-000000000002",
+    "preparation": "DELIVERED_PENDING",
+    "paired_acceptance_clock": "Shared actual UTC batch-start instant, applied only during synthetic fixture preparation",
+    "prior_observations": 0,
+    "delivery_status": "ACKNOWLEDGED",
+    "delivery_http_status": 202,
+    "variants": {
+      "queued": {"receiver_status": "QUEUED", "receiver_version": 1},
+      "processed": {"receiver_status": "PROCESSED", "receiver_version": 2}
+    },
+    "allowed_initial_fact_differences": ["receiver.status", "receiver.version"],
+    "linked_change_reason": "Fixture-only Receiver transition increments its version. This schema has no completion timestamp. Delivery transport payload records the original acceptance."
+  }
+}
