@@ -92,7 +92,7 @@ def capture(trial, session, order_id):
             "scopes": rows(db, "SELECT * FROM assistant_session_scopes WHERE session_id=?", (session,)),
             "bindings": rows(db, """
                 SELECT l.session_id,l.task_id,l.tenant_id,b.service_id,b.integration_id,
-                       resource.order_id,resource.contract_version
+                       resource.order_id
                 FROM session_task_links l JOIN task_bindings b USING(task_id)
                 LEFT JOIN s3_task_resources resource USING(task_id)
                 WHERE l.session_id=?

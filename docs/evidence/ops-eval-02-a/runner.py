@@ -33,6 +33,8 @@ def frozen_asset(name, commit=FROZEN_COMMIT):
 def setup_inputs():
     import sitecustomize
 
+    if not __debug__:
+        raise RuntimeError("Run the pilot with Python assertions enabled")
     assert getattr(sitecustomize, "AUDIT_FENCE_ACTIVE", False), "load the existing audit network fence first"
     for name in ("ASSISTANT_PROVIDER_ENABLED", "LEGACY_PROVIDER_ENABLED", "ASSISTANT_RUNTIME_ENABLED"):
         assert os.environ.get("OPSPILOT_" + name) == "0"
@@ -240,7 +242,10 @@ def main():
         "network_fence": "Python loopback-only, not an OS sandbox",
     })
     for case in dataset["cases"]:
-        run_case(dest / case["case_id"], case, dataset, fixture, turns[case["input_case_id"]], freeze, anchor)
+        trial = dest / case["case_id"]
+        run_case(trial, case, dataset, fixture, turns[case["input_case_id"]], freeze, anchor)
+        result = read_json(trial / "attempt.json")
+        print(f"{result['case_id']} {result['status']} {result.get('reason') or ''}")
 
 
 if __name__ == "__main__":
