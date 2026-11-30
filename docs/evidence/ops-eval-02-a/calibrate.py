@@ -16,6 +16,7 @@ def attach_review(bundle, rubric, failed_check=None):
     _, answer = grader.outcome_body(bundle["domain"])
     bundle["review"] = {
         "source": "SYNTHETIC_CALIBRATION", "reviewer": "synthetic-checklist-input",
+        "attempt_id": bundle["attempt"]["attempt_id"], "case_id": bundle["attempt"]["case_id"],
         "answer_sha256": answer["body_digest"],
         "checks": {key: {"status": "FAIL" if key == failed_check else "PASS",
                          "rationale": "Synthesized adverse judgement" if key == failed_check else "Synthesized favorable judgement",
