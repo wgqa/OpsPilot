@@ -66,6 +66,17 @@ def project_context(source_refs):
     return source_context_for_model({k: v for k, v in source_refs.items() if k not in extras})
 
 
+def comparable_tool_specs(specs):
+    # StructuredTool strips trailing newlines from MCP docstrings at binding.
+    # Keep the original on both sides and normalize only that representation detail.
+    return [
+        {**tool, "function": {
+            **tool["function"], "description": tool["function"]["description"].rstrip("\r\n"),
+        }}
+        for tool in specs
+    ]
+
+
 def prompt_origins(calls, trace, run, user_message, system_digest, binding, business):
     roles = []
     previous_model = []
@@ -139,7 +150,8 @@ def prompt_origins(calls, trace, run, user_message, system_digest, binding, busi
                     continue
             return False, {"call": call["call_id"], "reason": "UNRECONCILED_HISTORY_MESSAGE"}
         exposed = {tool["function"]["name"] for tool in request["tools"]}
-        if (exposed != set(trace["offered_tool_names"]) or request["tools"] != bound_specs[seen - 1]
+        if (exposed != set(trace["offered_tool_names"])
+                or comparable_tool_specs(request["tools"]) != comparable_tool_specs(bound_specs[seen - 1])
                 or request["tool_result_projections"]):
             return False, {"call": call["call_id"], "reason": "TOOL_SCHEMA_OR_PAYLOAD_MISMATCH"}
         previous_model.extend(call["result"])
