@@ -1,5 +1,6 @@
 """Drive the frozen cases via the locked Assistant API and real local MCP."""
 from datetime import datetime, timezone
+from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
 import argparse
@@ -99,11 +100,24 @@ def run_case(trial, desc, dataset, fixture, turn, freeze, anchor):
     from opspilot.assistant import SYSTEM
     from opspilot.domain.database import reset_fixture
     from opspilot.web.app import create_app
+    from pydantic import Field
     from test_ar02_assistant import ORIGIN, PASSWORDS
     from test_ar02_ar03_integration_01 import _login, _wait_run
     from test_r2_ar03_integrated_journey_01 import IntegratedJourneyFixtureModel
 
     class PilotFixture(IntegratedJourneyFixtureModel):
+        bound_tool_specs: list = Field(default_factory=list)
+
+        def bind_tools(self, tools, **kwargs):
+            self.bound_tool_specs.append([
+                {"type": "function", "function": {
+                    "name": tool.name, "description": tool.description,
+                    "parameters": deepcopy(tool.args_schema) if isinstance(tool.args_schema, dict)
+                    else tool.args_schema.model_json_schema(),
+                }} for tool in tools
+            ])
+            return super().bind_tools(tools, **kwargs)
+
         def _current_response(self, payloads):
             if not {"get_receiver_processing", "get_callback_delivery"} <= payloads.keys():
                 return super()._current_response(payloads)
@@ -218,7 +232,8 @@ def run_case(trial, desc, dataset, fixture, turn, freeze, anchor):
         attempt["elapsed_ms"] = round((perf_counter() - started) * 1000)
         save(trial / "fixture_trace.json", {
             "model_inputs": [messages_to_dict(messages) for messages in model.seen],
-            "offered_tool_names": model.offered_tool_names, "fixture_decisions": model.decisions,
+            "offered_tool_names": model.offered_tool_names, "bound_tool_specs": model.bound_tool_specs,
+            "fixture_decisions": model.decisions,
         })
         save(trial / "attempt.json", attempt)
 
