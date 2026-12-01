@@ -1,0 +1,203 @@
+{
+  "captured_at": "2026-12-01T02:50:07.828203+00:00",
+  "database_mode": "mode=ro",
+  "schema_version": 25,
+  "session": [
+    {
+      "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+      "tenant_id": "tenant-a",
+      "owner_id": "support-a",
+      "created_at": "2026-12-01T02:50:05.364+00:00",
+      "updated_at": "2026-12-01T02:50:07.684+00:00"
+    }
+  ],
+  "scopes": [
+    {
+      "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+      "project_id": "orders-callback",
+      "selected_at": "2026-12-01T02:50:05.392+00:00"
+    }
+  ],
+  "bindings": [],
+  "commands": [
+    {
+      "command_id": "command-7b9205fb-0ea5-4474-a113-aecaf1931569",
+      "actor_id": "support-a",
+      "tenant_id": "tenant-a",
+      "command_kind": "CHAT_READONLY",
+      "accepted_status": "ACCEPTED",
+      "message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+      "run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53"
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+      "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 1,
+      "role": "USER",
+      "input_kind": "CHAT_READONLY",
+      "body": "请比较当前授权的 orders-callback 项目中回调重试协议 v1 和 v2，列出配置影响、兼容风险和验证清单。以下是我提供的材料，线上部署尚未核验。\n配置：{\"api_version\":\"v1\",\"callback\":{\"retry\":{\"max_attempts\":5,\"backoff\":\"fixed\"}}}\n日志：HTTP 503，TEMPORARY_UNAVAILABLE，attempt_count=1，retry_state=SCHEDULED，retry_at=2026-11-12T10:15:00Z。",
+      "body_digest": "373c718f7dc5e68c48edbc7211cb8e47402996d9acfd8776158d883a4adab371"
+    },
+    {
+      "message_id": "message-f727baa0-8d0e-4fde-9f5c-b519dff36562",
+      "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 2,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "## 协议差异与依据\n本次授权目录比较了 callback-retry-contract v1.0.0 与 callback-retry-contract-v2 v2.0.0；实际比较结果：Compared callback-retry-contract (v1.0.0) with callback-retry-contract-v2 (v2.0.0): 1 structural differences detected. Candidate lexical cues detected in target text (parameters: attempt_count, max_attempts). Notice: Lexical keywords serve as investigation cues only; protocol semantics and runtime adoption must be verified via context and live telemetry.。原文摘录（callback-retry-contract-v2 v2.0.0，local:orders-async-demo/contract-v2，第 1-1 行）：“Protocol v2 error handling. A 503 response is retriable only when the server records a retryable failure code and a current retry policy. Retry state SCHEDULED with retry_at is still pending. EXHAUSTED is actionable only when attempt_count reaches max_attempts and the failure response digest/event/request all match the current delivery row. This document describes method; current Domain Evidence decides the incident.”\n该比较说明 v2 将重试判断绑定到可核实的 retryable failure 与当前 retry policy，并要求核对 attempt_count/max_attempts 及 response digest、event、request 与当前 delivery row；具体字段映射以授权原文为依据。\n## 用户材料能说明什么\n你提供的 JSON 写有 api_version=v1、max_attempts=5、backoff=fixed；这些是材料内容，不能证明线上服务已采用这些值。日志文本写有 HTTP 503、TEMPORARY_UNAVAILABLE、attempt_count=1、SCHEDULED 和 retry_at；若日志真实且与目标事件匹配，表示该快照记录了一个待重试线索，但本次没有从业务系统核验它。\nv2 原文没有证明 max_attempts=5 或 fixed backoff 一定兼容，也没有足够依据直接改成某个新数值。应先确认部署配置的字段映射、当前 retry policy、重试边界和旧客户端行为，再做兼容决策。\n## 当前订单状态\n当前 Session 没有可信订单绑定；不能从用户贴的日志判断订单现在是 QUEUED 还是 PROCESSED。项目文档版本也不能证明线上部署版本。\n## 研发升级检查清单\n1. 从可信发布配置核对实际 API 版本和 retry policy；风险：文档/配置与线上版本不一致；验证：查目标环境部署清单。\n2. 将 max_attempts、backoff 和 retryable failure 映射到 v2 原文；风险：字段虽存在但语义不同；验证：契约测试覆盖 503、不可重试错误、边界 attempt_count。\n3. 对每次重试校验 request、event、response digest 与当前 delivery row 的关联；风险：旧响应或其他 Event 被误配；验证：相关性负例与幂等测试。\n4. 分别验证 HTTP 202/ACKNOWLEDGED、Receiver QUEUED 与 PROCESSED；风险：把受理当完成；验证：同一 Event 的端到端状态对照。\n5. 灰度旧客户端/新客户端并记录回滚条件；这是建议的工程验证，不是本次已观测的业务事实。\n草稿尚未提交、没有创建工单或执行业务写入。",
+      "body_digest": "1866481ce09acce4ec192156999f6a5915a8eaf830e17fc956fe9a4b29682918"
+    }
+  ],
+  "assistant_runs": [
+    {
+      "run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53",
+      "core": "ASSISTANT_V1",
+      "delivery_attempt_id": "chat-attempt-4564a78f-34dc-429f-b9fc-f276c8a454e6",
+      "created_at": "2026-12-01T02:50:05.406+00:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53",
+      "tenant_id": "tenant-a",
+      "task_id": null,
+      "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+      "command_id": "command-7b9205fb-0ea5-4474-a113-aecaf1931569",
+      "source_message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+      "kind": "CHAT_READONLY",
+      "status": "SUCCEEDED",
+      "control_revision_at_start": null,
+      "expected_control_revision": null,
+      "consumed_message_seq": 1,
+      "applied_critical_message_seq": 0,
+      "blocked_reason": null,
+      "created_at": "2026-12-01T02:50:05.405+00:00",
+      "started_at": "2026-12-01T02:50:06.142+00:00",
+      "ended_at": "2026-12-01T02:50:07.684+00:00"
+    }
+  ],
+  "answers": [
+    {
+      "run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53",
+      "message_id": "message-f727baa0-8d0e-4fde-9f5c-b519dff36562",
+      "attempt_id": "chat-attempt-4564a78f-34dc-429f-b9fc-f276c8a454e6",
+      "manifest_id": "chat-manifest-a72b65ff-2a53-4fc9-bfe5-d8ab500a7139",
+      "body_digest": "1866481ce09acce4ec192156999f6a5915a8eaf830e17fc956fe9a4b29682918",
+      "committed_at": "2026-12-01T02:50:07.684+00:00",
+      "source_message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213"
+    }
+  ],
+  "budgets": [],
+  "observations": [],
+  "evidence": [],
+  "business": {},
+  "protected": {
+    "integrations": {
+      "count": 4,
+      "sha256": "135f98e2933c2ece58265c46321f351cbd25a48fb0a31f77fdc59e3ef35d2473"
+    },
+    "principals": {
+      "count": 4,
+      "sha256": "54834c8931b6f69fb4a8d792a9aeacd7c1b03a91fddb79ae56e4d8297eed7612"
+    },
+    "auth_policies": {
+      "count": 4,
+      "sha256": "3006d2289c449aa347e930353230aaa3801b9b4b8dd3928aa685b63ba20362b3"
+    },
+    "route_scope_policies": {
+      "count": 4,
+      "sha256": "4d9229ec6f719c11f27765e1ba64bcabbde970cb8889b778e6f58b55d7dc7003"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "sha256": "1c1c31ac03700fd346a0a5795184fb83b706e224b20960ef71b9fc67c1dacaee"
+    },
+    "tickets": {
+      "count": 2,
+      "sha256": "59132af4ac1b2316f49a8fd4c4d12b2c5cd445476f62ad9da33c0697ea2f514a"
+    },
+    "d3_plans": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_plan_authorizations": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_approvals": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_permissions": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_intents": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_ledgers": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_verification_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_ticket_resolution_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_delivery_records": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_diagnosis_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_drafts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_diagnoses": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "scope_seed": {
+    "route_scope_policies": {
+      "count": 4,
+      "policy_sha256": "acc2edb31802a2c81ef5a2a9f8588fd6eba61b07ec848270726e38a44f646b44"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "policy_sha256": "fb9ba4d394ec50c00e4e5591b1950e5de5de966860a69303e4236a320fb4fbff"
+    }
+  },
+  "provider_ledger_counts": {
+    "assistant_runtime_spends": 0
+  }
+}

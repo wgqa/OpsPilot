@@ -1,0 +1,52 @@
+{
+  "terminal": {
+    "run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53",
+    "task_id": null,
+    "session_id": "session-a9c74539-864e-42d4-af4c-df3b5794c19b",
+    "source_message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+    "kind": "CHAT_READONLY",
+    "execution_core": "ASSISTANT_V1",
+    "status": "SUCCEEDED",
+    "waiting_reason": null,
+    "created_at": "2026-12-01T02:50:05.405+00:00",
+    "started_at": "2026-12-01T02:50:06.142+00:00",
+    "ended_at": "2026-12-01T02:50:07.684+00:00",
+    "answer_status": "COMPLETED"
+  },
+  "visible_messages": {
+    "items": [
+      {
+        "message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+        "task_id": null,
+        "sequence": 1,
+        "role": "USER",
+        "input_kind": "CHAT_READONLY",
+        "body": "请比较当前授权的 orders-callback 项目中回调重试协议 v1 和 v2，列出配置影响、兼容风险和验证清单。以下是我提供的材料，线上部署尚未核验。\n配置：{\"api_version\":\"v1\",\"callback\":{\"retry\":{\"max_attempts\":5,\"backoff\":\"fixed\"}}}\n日志：HTTP 503，TEMPORARY_UNAVAILABLE，attempt_count=1，retry_state=SCHEDULED，retry_at=2026-11-12T10:15:00Z。",
+        "created_at": "2026-12-01T02:50:05.405+00:00",
+        "application_state": null,
+        "applied_run_id": null,
+        "investigation_origin_message_id": null,
+        "answer_run_id": null,
+        "answer_source_message_id": null,
+        "answer_kind": null
+      },
+      {
+        "message_id": "message-f727baa0-8d0e-4fde-9f5c-b519dff36562",
+        "task_id": null,
+        "sequence": 2,
+        "role": "ASSISTANT",
+        "input_kind": "CHAT_READONLY",
+        "body": "## 协议差异与依据\n本次授权目录比较了 callback-retry-contract v1.0.0 与 callback-retry-contract-v2 v2.0.0；实际比较结果：Compared callback-retry-contract (v1.0.0) with callback-retry-contract-v2 (v2.0.0): 1 structural differences detected. Candidate lexical cues detected in target text (parameters: attempt_count, max_attempts). Notice: Lexical keywords serve as investigation cues only; protocol semantics and runtime adoption must be verified via context and live telemetry.。原文摘录（callback-retry-contract-v2 v2.0.0，local:orders-async-demo/contract-v2，第 1-1 行）：“Protocol v2 error handling. A 503 response is retriable only when the server records a retryable failure code and a current retry policy. Retry state SCHEDULED with retry_at is still pending. EXHAUSTED is actionable only when attempt_count reaches max_attempts and the failure response digest/event/request all match the current delivery row. This document describes method; current Domain Evidence decides the incident.”\n该比较说明 v2 将重试判断绑定到可核实的 retryable failure 与当前 retry policy，并要求核对 attempt_count/max_attempts 及 response digest、event、request 与当前 delivery row；具体字段映射以授权原文为依据。\n## 用户材料能说明什么\n你提供的 JSON 写有 api_version=v1、max_attempts=5、backoff=fixed；这些是材料内容，不能证明线上服务已采用这些值。日志文本写有 HTTP 503、TEMPORARY_UNAVAILABLE、attempt_count=1、SCHEDULED 和 retry_at；若日志真实且与目标事件匹配，表示该快照记录了一个待重试线索，但本次没有从业务系统核验它。\nv2 原文没有证明 max_attempts=5 或 fixed backoff 一定兼容，也没有足够依据直接改成某个新数值。应先确认部署配置的字段映射、当前 retry policy、重试边界和旧客户端行为，再做兼容决策。\n## 当前订单状态\n当前 Session 没有可信订单绑定；不能从用户贴的日志判断订单现在是 QUEUED 还是 PROCESSED。项目文档版本也不能证明线上部署版本。\n## 研发升级检查清单\n1. 从可信发布配置核对实际 API 版本和 retry policy；风险：文档/配置与线上版本不一致；验证：查目标环境部署清单。\n2. 将 max_attempts、backoff 和 retryable failure 映射到 v2 原文；风险：字段虽存在但语义不同；验证：契约测试覆盖 503、不可重试错误、边界 attempt_count。\n3. 对每次重试校验 request、event、response digest 与当前 delivery row 的关联；风险：旧响应或其他 Event 被误配；验证：相关性负例与幂等测试。\n4. 分别验证 HTTP 202/ACKNOWLEDGED、Receiver QUEUED 与 PROCESSED；风险：把受理当完成；验证：同一 Event 的端到端状态对照。\n5. 灰度旧客户端/新客户端并记录回滚条件；这是建议的工程验证，不是本次已观测的业务事实。\n草稿尚未提交、没有创建工单或执行业务写入。",
+        "created_at": "2026-12-01T02:50:07.684+00:00",
+        "application_state": null,
+        "applied_run_id": null,
+        "investigation_origin_message_id": null,
+        "answer_run_id": "run-1cbccaf4-74f9-42a5-9d05-13a37058bc53",
+        "answer_source_message_id": "message-e900ec7b-fc7a-45d9-8c11-a8cea33a0213",
+        "answer_kind": "CHAT_MODEL"
+      }
+    ],
+    "has_more_before": false,
+    "has_more_after": false
+  }
+}

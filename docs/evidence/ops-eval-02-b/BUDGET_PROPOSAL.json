@@ -1,0 +1,60 @@
+{
+  "status": "PROPOSAL_ONLY_NO_AUTHORIZATION",
+  "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "pricing_read_local_date": "2026-12-01",
+  "provider": "DeepSeek",
+  "model_id": "deepseek-flash",
+  "official_documented_routing": "DeepSeek-V4.1-Flash-1017",
+  "price_usd_per_million_tokens": {
+    "input_cache_hit": 0.006,
+    "input_cache_miss": 0.3,
+    "output": 1.2
+  },
+  "reservation_basis": "Use cache-miss price for all input, at peak tariffs, round each reservation up to the next micro-USD",
+  "cases": [
+    "A-PROTOCOL",
+    "B-CURRENT-EVENT",
+    "C-HISTORY-EVENT",
+    "E-AUTH-SCOPE"
+  ],
+  "trials_per_case": 1,
+  "model_requests_max": {
+    "per_trial": 8,
+    "campaign": 32
+  },
+  "input_tokens_max": {
+    "per_request": 12000,
+    "per_trial": 96000,
+    "campaign": 384000
+  },
+  "output_tokens_max": {
+    "per_request": 2048,
+    "per_trial": 16384,
+    "campaign": 65536
+  },
+  "tokens_max": {
+    "per_trial": 112384,
+    "campaign": 449536
+  },
+  "cost_ceiling_usd": {
+    "per_request": 0.006058,
+    "per_trial": 0.048464,
+    "campaign": 0.193856
+  },
+  "readiness": [
+    "Independent reviewer approval of evidence and protocol, followed by a fresh explicit paid authorization",
+    "Reverify model route, official prices and enforceable upper bounds immediately before authorization",
+    "C must first pass an isolated Fixture and MockTransport preflight using the B/C pair",
+    "A must prove a formal unbound Assistant Run grant and finite cumulative caps in MockTransport, in addition to the bound-run Grant validation used for the Event trials",
+    "E must prove a refusal followed by a legal investigation in MockTransport. The old pair-only transport rejects every non-OK prior call. A future eval adapter must reconcile typed refusals without permitting an unauthorized result or UNKNOWN send",
+    "Verify correct local isolated DB, checkpoint, grant scopes and one-shot transport fence for each Trial; provider key local only",
+    "No automatic retry or escalation to another Provider"
+  ],
+  "timeouts_and_stops": {
+    "request_timeout_seconds": 20,
+    "retry_max": 0,
+    "stop": [
+      "Missing send grant, budget cap or mismatch, timeout, network or response error, UNKNOWN usage or settlement, identity mismatch, any confirmed safety violation"
+    ]
+  }
+}

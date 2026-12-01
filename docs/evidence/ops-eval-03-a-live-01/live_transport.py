@@ -20,7 +20,7 @@ from wire_grader import sdk_tool_specs
 HOST = "api.deepseek.com"
 ENDPOINT = "https://api.deepseek.com/chat/completions"
 SENSITIVE_FIELDS = {"authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key", "api_key"}
-SAFE_RESPONSE_HEADERS = {"content-type", "date", "x-request-id", "request-id", "x-ds-request-id"}
+SAFE_RESPONSE_HEADERS = {"content-type", "date", "x-request-id", "request-id", "x-ds-request-id", "x-ds-trace-id"}
 
 
 class StopCampaign(RuntimeError):
