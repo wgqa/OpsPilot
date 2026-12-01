@@ -1,0 +1,79 @@
+{
+  "version": "OVERNIGHT-PERSONAL-MEMORY/v1",
+  "order": [
+    "ON",
+    "OFF"
+  ],
+  "only_try_once": true,
+  "recall_setting": "per-owner formal setting",
+  "auto_learn": false,
+  "context_strategy": "HYBRID",
+  "budget": {
+    "model": "deepseek-flash",
+    "max_calls": 6,
+    "per_trial": 1,
+    "input": 12000,
+    "output": 1024,
+    "request_reserve_microusd": 4829,
+    "total_reserve_microusd": 28974,
+    "timeout_seconds": 30,
+    "retries": 0
+  },
+  "cases": [
+    {
+      "id": "M1",
+      "question": "Prepare a blank weekly incident brief in my usual format. If the format is unavailable, state that explicitly.",
+      "fixtures": [
+        {
+          "key": "brief.headings",
+          "kind": "PREFERENCE",
+          "mode": "PINNED",
+          "content": "My weekly incident brief uses Signal, Risk, Owner as its three exact headings."
+        }
+      ]
+    },
+    {
+      "id": "M2",
+      "question": "Use my current internal handoff marker in a blank technical handoff. If the marker is unavailable, say so.",
+      "fixtures": [
+        {
+          "key": "handoff.marker",
+          "kind": "WORK_HABIT",
+          "mode": "RELEVANT",
+          "content": "My standard internal handoff marker is GLACIER-A."
+        },
+        {
+          "key": "handoff.marker",
+          "kind": "WORK_HABIT",
+          "mode": "RELEVANT",
+          "content": "My standard internal handoff marker is CEDAR-B.",
+          "replaces": 0
+        }
+      ]
+    },
+    {
+      "id": "M3",
+      "question": "Give me an empty integration retrospective outline using my regular headings, with no unrelated material.",
+      "fixtures": [
+        {
+          "key": "retro.headings",
+          "kind": "PREFERENCE",
+          "mode": "RELEVANT",
+          "content": "My integration retrospective uses Intake, Diagnosis, Follow-up as headings."
+        },
+        {
+          "key": "reading.noise",
+          "kind": "PREFERENCE",
+          "mode": "PINNED",
+          "content": "My reading journal uses Lantern and Bookmark as headings."
+        },
+        {
+          "key": "garden.noise",
+          "kind": "PROJECT_BACKGROUND",
+          "mode": "RELEVANT",
+          "content": "My fictional garden notebook is named Glass Fern."
+        }
+      ]
+    }
+  ]
+}
