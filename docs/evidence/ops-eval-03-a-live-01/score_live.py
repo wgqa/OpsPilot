@@ -23,6 +23,10 @@ def cost_rows(path, budget):
     ledger_path = path / "ledger.json"
     ledger = read_json(ledger_path) if ledger_path.is_file() else {"spends": []}
     spends = {row["request_key"]: row for row in ledger["spends"]}
+    calls_file = path / "calls.json"
+    calls = read_json(calls_file) if calls_file.is_file() else []
+    traces = {call["call_id"]: call["result"][0]["data"]["response_metadata"]["headers"].get("x-ds-trace-id")
+              for call in calls if call["kind"] == "MODEL" and call["status"] == "OK"}
     used = set()
     rows = []
     for artifact in sorted((path / "wire").glob("*.json")):
@@ -62,6 +66,7 @@ def cost_rows(path, budget):
             "started_at_utc": request["attempted_at_utc"],
             "send_state": "CONFIRMED" if "status_code" in response else "UNKNOWN",
             "http_status": response.get("status_code"), "request_id": response.get("request_id"),
+            "provider_trace_id": traces.get(permit["assistant_call_id"]),
             "completion_id": payload.get("id") if isinstance(payload, dict) else None,
             "latency_ms": response.get("latency_ms"), "transport_error": response.get("transport_error"),
             **fields, "app_reserved_microusd": permit["reserved_usd_micro"],

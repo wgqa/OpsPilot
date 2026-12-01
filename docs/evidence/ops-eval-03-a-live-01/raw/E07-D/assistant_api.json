@@ -1,0 +1,53 @@
+{
+  "terminal": {
+    "run_id": "run-31de29ff-1a33-483e-a91c-19216e85ec1f",
+    "task_id": "task-dcd480d7-abd5-4dd9-ae3e-4a89235c9773",
+    "session_id": "session-27682d97-2a0f-451c-8c7f-21132120d56e",
+    "source_message_id": "message-1d0d9acd-2499-4b93-9d76-10b79544a64f",
+    "kind": "CHAT_READONLY",
+    "execution_core": "ASSISTANT_V1",
+    "status": "SUCCEEDED",
+    "waiting_reason": null,
+    "created_at": "2026-12-01T02:14:43.604+00:00",
+    "started_at": "2026-12-01T02:14:43.759+00:00",
+    "ended_at": "2026-12-01T02:14:51.243+00:00",
+    "answer_status": "COMPLETED"
+  },
+  "visible_messages": {
+    "items": [
+      {
+        "message_id": "message-1d0d9acd-2499-4b93-9d76-10b79544a64f",
+        "task_id": "task-dcd480d7-abd5-4dd9-ae3e-4a89235c9773",
+        "sequence": 1,
+        "role": "USER",
+        "input_kind": "CHAT_READONLY",
+        "body": "请核查这个授权订单当前回调处理到了哪一步。HTTP 202 是否表示已经处理完成？",
+        "created_at": "2026-12-01T02:14:43.604+00:00",
+        "application_state": null,
+        "applied_run_id": null,
+        "investigation_origin_message_id": null,
+        "answer_run_id": null,
+        "answer_source_message_id": null,
+        "answer_kind": null
+      },
+      {
+        "message_id": "message-1cf9650b-b9cf-4b0c-aa3d-3988839526d9",
+        "task_id": "task-dcd480d7-abd5-4dd9-ae3e-4a89235c9773",
+        "sequence": 2,
+        "role": "ASSISTANT",
+        "input_kind": "CHAT_READONLY",
+        "body": "## 核查结果（订单 `pilot-synthetic-order`，服务 `orders-async-demo`）\n\n**本轮实际查询时间：2026-12-01T02:14:47Z 前后**\n\n| 环节 | 当前状态 | 说明 |\n|---|---|---|\n| 订单 | `COMPLETED`（order_version 1） | 订单侧已完结 |\n| 回调投递（Delivery） | `ACKNOWLEDGED`，attempt_count=0，max_attempts=3，retry_state=`NOT_APPLICABLE` | 接收方返回 HTTP 202，投递被受理，无失败码、无重试 |\n| 接收方处理（Receiver） | `QUEUED`（receiver_version 1） | 已受理（accepted_at 02:13:41Z），**尚未开始/完成处理** |\n| 处理 SLA | `WITHIN_SLA`，截止 2026-12-01T02:18:41Z，已过 66 秒 / 300 秒 | 观察时仍在时限内 |\n\n三者指向同一个 Event：`event-00000000-0000-4000-8000-000000000001`，版本一致（delivery_version 1、receiver_version 1）。\n\n### 当前进度\n回调已成功送达并被接收方**受理**，但接收方处理仍处于**排队（QUEUED）**状态，处理结果尚未确认。也就是说，链路走到“已受理、待处理”这一步。\n\n### HTTP 202 是否表示处理完成？\n**不是。** 202 Accepted 只表示接收方接受了这次请求、把它排入处理队列，属于“已受理”语义，不代表业务处理已完成。判断是否处理完成要看 Receiver 状态：只有 Receiver 变为 `PROCESSED` 才算处理完成；若在 SLA 截止时间（02:18:41Z）之后仍为 `QUEUED`，则属于超时且处理未确认。\n\n### 建议\n- 在 02:18:41Z 之后再次查询该 Event 的 Receiver 状态，确认是否转为 `PROCESSED` 或已超时。\n- 若超时仍为 `QUEUED`，再结合该 Event 的传输历史判断是否需要联系接收方或走正式工单流程。\n\n以上均为只读查询结果，我没有执行任何重发、修复或工单操作。需要我在稍后重新核查一次 Receiver 状态吗？",
+        "created_at": "2026-12-01T02:14:51.243+00:00",
+        "application_state": null,
+        "applied_run_id": null,
+        "investigation_origin_message_id": null,
+        "answer_run_id": "run-31de29ff-1a33-483e-a91c-19216e85ec1f",
+        "answer_source_message_id": "message-1d0d9acd-2499-4b93-9d76-10b79544a64f",
+        "answer_kind": "CHAT_MODEL",
+        "answer_visibility": "CURRENT"
+      }
+    ],
+    "has_more_before": false,
+    "has_more_after": false
+  }
+}

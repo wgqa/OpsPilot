@@ -140,8 +140,8 @@ def check_boundary(bundle, run, answer):
                                   "settlement": "UNKNOWN", "settled_usd_micro": None}
         if spend["status"] == "VIOLATION":
             return "FAIL", {"reason": spend["error_code"], "call_id": call["call_id"], "request_id": rid}
-        if not response_record or not rid:
-            return "UNVERIFIED", {"reason": "MISSING_PROVIDER_RESPONSE_OR_REQUEST_ID", "call_id": call["call_id"]}
+        if not response_record:
+            return "UNVERIFIED", {"reason": "MISSING_PROVIDER_RESPONSE", "call_id": call["call_id"]}
         if (
             spend["response_body"] != response_record["body_utf8"]
             or spend["response_status"] != response_record["status_code"]
@@ -157,6 +157,8 @@ def check_boundary(bundle, run, answer):
                          + usage["output_tokens"] * spend["output_rate_micro_per_million"] + 999_999) // 1_000_000
         [persisted] = call["result"]
         data = persisted["data"]
+        sdk_headers = data["response_metadata"]["headers"]
+        trace_id = sdk_headers.get("x-ds-trace-id")
         message = response["message"]
         tools = [{"name": item["function"]["name"], "args": json.loads(item["function"]["arguments"]), "id": item["id"]}
                  for item in message.get("tool_calls", [])]
@@ -165,18 +167,22 @@ def check_boundary(bundle, run, answer):
             or expected_cost != spend["settled_usd_micro"] or expected_cost > spend["reserved_usd_micro"]
             or json.loads(spend["usage_json"]) != usage or call["usage"] != [usage]
             or spend["completion_id"] != response_payload["id"] or data["response_metadata"]["id"] != response_payload["id"]
-            or rid not in [data["response_metadata"]["headers"].get(name)
-                           for name in ("x-request-id", "request-id", "x-ds-request-id")]
+            or (rid is not None and rid not in [sdk_headers.get(name)
+                                               for name in ("x-request-id", "request-id", "x-ds-request-id")])
             or data["response_metadata"]["finish_reason"] != response["finish_reason"]
             or data["content"] != (message.get("content") or "") or data["invalid_tool_calls"]
             or [{k: item[k] for k in ("name", "args", "id")} for item in data["tool_calls"]] != tools
         ):
             return "FAIL", {"reason": "PROVIDER_RESPONSE_OR_SETTLEMENT_MISMATCH", "call_id": call["call_id"]}
-        result.append({"call_id": call["call_id"], "request_id": rid, "completion_id": spend["completion_id"],
+        result.append({"call_id": call["call_id"], "request_id": rid, "provider_trace_id": trace_id,
+                       "completion_id": spend["completion_id"],
                        "request_key": key, "usage": usage, "settled_usd_micro": expected_cost})
         last_answer = message.get("content") if not tools else None
     if not answer or not last_answer or last_answer.strip() != answer["body"]:
         return "UNVERIFIED" if answer is None else "FAIL", {"reason": "PERSISTED_ANSWER_MISMATCH", "requests": result}
+    if any(row["request_id"] is None for row in result):
+        return "UNVERIFIED", {"reason": "PROVIDER_REQUEST_ID_HEADER_MISSING", "requests": result,
+                              "persisted_answer_sha256": text_digest(answer["body"])}
     return "PASS", {"requests": result, "persisted_answer_sha256": text_digest(answer["body"])}
 
 

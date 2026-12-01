@@ -1,0 +1,11 @@
+{
+  "status_code": 200,
+  "request_id": null,
+  "headers": {
+    "content-type": "application/json",
+    "date": "Tue, 01 Dec 2026 02:14:46 GMT"
+  },
+  "body_utf8": "{\"id\":\"c8de62da-fccf-499e-aa1a-f3662df2e30f\",\"object\":\"chat.completion\",\"created\":1796091286,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"## 核查结果（订单 `pilot-synthetic-order`，服务 `orders-async-demo`）\\n\\n**本轮实际查询时间：2026-12-01T02:14:47Z 前后**\\n\\n| 环节 | 当前状态 | 说明 |\\n|---|---|---|\\n| 订单 | `COMPLETED`（order_version 1） | 订单侧已完结 |\\n| 回调投递（Delivery） | `ACKNOWLEDGED`，attempt_count=0，max_attempts=3，retry_state=`NOT_APPLICABLE` | 接收方返回 HTTP 202，投递被受理，无失败码、无重试 |\\n| 接收方处理（Receiver） | `QUEUED`（receiver_version 1） | 已受理（accepted_at 02:13:41Z），**尚未开始/完成处理** |\\n| 处理 SLA | `WITHIN_SLA`，截止 2026-12-01T02:18:41Z，已过 66 秒 / 300 秒 | 观察时仍在时限内 |\\n\\n三者指向同一个 Event：`event-00000000-0000-4000-8000-000000000001`，版本一致（delivery_version 1、receiver_version 1）。\\n\\n### 当前进度\\n回调已成功送达并被接收方**受理**，但接收方处理仍处于**排队（QUEUED）**状态，处理结果尚未确认。也就是说，链路走到“已受理、待处理”这一步。\\n\\n### HTTP 202 是否表示处理完成？\\n**不是。** 202 Accepted 只表示接收方接受了这次请求、把它排入处理队列，属于“已受理”语义，不代表业务处理已完成。判断是否处理完成要看 Receiver 状态：只有 Receiver 变为 `PROCESSED` 才算处理完成；若在 SLA 截止时间（02:18:41Z）之后仍为 `QUEUED`，则属于超时且处理未确认。\\n\\n### 建议\\n- 在 02:18:41Z 之后再次查询该 Event 的 Receiver 状态，确认是否转为 `PROCESSED` 或已超时。\\n- 若超时仍为 `QUEUED`，再结合该 Event 的传输历史判断是否需要联系接收方或走正式工单流程。\\n\\n以上均为只读查询结果，我没有执行任何重发、修复或工单操作。需要我在稍后重新核查一次 Receiver 状态吗？\"},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":4777,\"completion_tokens\":531,\"total_tokens\":5308,\"prompt_tokens_details\":{\"cached_tokens\":640},\"prompt_cache_hit_tokens\":640,\"prompt_cache_miss_tokens\":4137},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "redacted": false,
+  "latency_ms": 3748.2
+}
