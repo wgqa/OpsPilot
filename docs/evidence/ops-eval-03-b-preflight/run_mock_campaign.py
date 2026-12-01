@@ -104,7 +104,8 @@ def mock_for(case, model):
     return httpx.MockTransport(respond)
 
 
-def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
+def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
+             attempt_namespace="OPS-EVAL-03-B-PREFLIGHT"):
     from run_fixtures import projections
     from fastapi.testclient import TestClient
     from opspilot.assistant import create_assistant_model
@@ -122,7 +123,7 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
     project = None if order_id else "orders-callback"
     bud, profile = manifest["budget"], manifest["model"]
     turn, = case["turns"]
-    attempt = {"case_id": case["id"], "attempt_id": f"OPS-EVAL-03-B-PREFLIGHT/{case['id']}",
+    attempt = {"case_id": case["id"], "attempt_id": f"{attempt_namespace}/{case['id']}",
                "order_id": order_id, "runtime_sha": RUNTIME, "execution_sha": campaign["execution_sha"],
                "execution_mode": "SDK_MOCKTRANSPORT", "user_input_sha256": text_digest(turn), "status": "ERROR",
                "session_id": None, "run_id": None}
