@@ -98,13 +98,8 @@ def check_origins(calls, run, user, system, binding, snapshot, outside_event):
     return ok, {**origin, "reconciled_refusal_call_ids": [refused[key] for key in sorted(reconciled)]}
 
 
-class CandidateTransport(LiveTransport):
-    def __init__(self, *args, case, selected_project, mock):
-        if mock is None:
-            raise TypeError("Preflight requires an offline MockTransport")
-        super().__init__(*args, mock=mock)
-        self.case = case
-        self.selected_project = selected_project
+class CaseSendChecks:
+    """Shared checks for an isolated trial, independent of its chosen HTTP transport."""
 
     def capture_bound_run(self, db, session):
         from opspilot.domain.assistant_knowledge import get_session_project
@@ -151,3 +146,12 @@ class CandidateTransport(LiveTransport):
 
     def validate_wire(self, request, call):
         check_wire(request, call, self.profile, messages_match=sdk_messages_match)
+
+
+class CandidateTransport(CaseSendChecks, LiveTransport):
+    def __init__(self, *args, case, selected_project, mock):
+        if mock is None:
+            raise TypeError("Preflight requires an offline MockTransport")
+        super().__init__(*args, mock=mock)
+        self.case = case
+        self.selected_project = selected_project
