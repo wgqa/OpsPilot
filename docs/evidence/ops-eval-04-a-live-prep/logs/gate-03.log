@@ -1,0 +1,62 @@
+F............                                                            [100%]
+================================== FAILURES ===================================
+______________ test_one_rolling_trial_formal_summary_then_answer ______________
+
+tmp_path = WindowsPath('D:/Temp/ops-eval-04-a-live-prep-20261202/pytest-03/test_one_rolling_trial_formal_0')
+plan = {'version': 'OPS-EVAL-04-A-LIVE-01/v1', 'campaign_id': 'OPS-EVAL-04-A-LIVE-01', 'runtime_sha': 'a0321d568033b0dfdcc40e527d743a698e418761', 'development_base': 'd1ec7ee248e6debcc3541289ef9b05db311c265c', ...}
+
+    def test_one_rolling_trial_formal_summary_then_answer(tmp_path, plan):
+        check_fence()
+        _, cases, manifest = load_inputs()
+        case = cases["cases"][0]
+        slot = next(row for row in plan["trials"] if row["id"] == "Q1-ROLLING_SUMMARY")
+        path = tmp_path / "q1-one-path"
+    
+        def handler(request):
+            body = json.loads(request.content)
+            if "tools" in body:
+                return response(request, "SYNTHETIC_ANSWER_NOT_SEMANTICALLY_GRADED")
+            material = json.loads(body["messages"][1]["content"].split("\n", 1)[1])
+            return response(request, json.dumps(synthetic_summary(material), ensure_ascii=False))
+    
+        state = gate(plan, manifest)
+        result = asyncio.run(run_trial(path, plan, state, slot, history_for(cases, case), case, MOCK_KEY,
+                                       mock=httpx.MockTransport(handler)))
+        assert result["status"] == "EXECUTED", [result, list(path.iterdir())]
+        assert result["purpose_sequence"] == ["SUMMARY", "SUMMARY", "ANSWER"]
+        assert state["initiated"] == 3
+        for wire, spend in zip(sorted((path / "wire").glob("*.json")), read_json(path / "ledger.json")["spends"], strict=True):
+            record = read_json(wire)
+            assert record["sha256"] == text_digest(record["body_utf8"]) == spend["http_body_digest"]
+            assert spend["status"] == "DELIVERED"
+            assert spend["grant_id"] == record["send_grant"][0]["grant_id"]
+        lineage = read_json(path / "lineage.json")
+        first, second = lineage["summaries"]
+        assert second["depends_on_summary_id"] == first["summary_id"]
+        assert read_json(path / "origin/03.json")["summary_refs"][0]["summary_id"] == second["summary_id"]
+        from context_common import frozen
+>       from score_context import score
+
+docs\evidence\ops-eval-04-a-live-prep\test_context_entry.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+docs\evidence\ops-eval-04-a-live-prep\score_context.py:12: in <module>
+    from score_campaign import token_counts
+docs\evidence\ops-eval-03-b-live-01\score_campaign.py:10: in <module>
+    from grade import scoped_case, sent_state
+docs\evidence\ops-eval-03-b-preflight\grade.py:17: in <module>
+    from score_fixtures import event_source, version_ref
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    """Read independent execution evidence and apply the frozen program checks."""
+    import argparse
+    from copy import deepcopy
+    import json
+    from pathlib import Path
+    
+>   from assets import REPRESENTATIVES, RUNTIME, frozen
+E   ImportError: cannot import name 'REPRESENTATIVES' from 'assets' (D:\Temp\ops-eval-04-a-live-prep-20261202\tree\docs\evidence\ops-eval-04-a\assets.py)
+
+docs\evidence\ops-eval-02-b\score_fixtures.py:7: ImportError
+=========================== short test summary info ===========================
+FAILED docs/evidence/ops-eval-04-a-live-prep/test_context_entry.py::test_one_rolling_trial_formal_summary_then_answer
+1 failed, 12 passed in 14.84s
