@@ -1,7 +1,7 @@
 """Restrict and record the inner HTTPX boundary after the formal send grant."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -125,7 +125,7 @@ def response_fault(status, payload, model_profile, offered):
 
 
 class LiveTransport(httpx.AsyncBaseTransport):
-    def __init__(self, trial, key, profile, budget, frozen, campaign):
+    def __init__(self, trial, key, profile, budget, frozen, campaign, *, mock=None):
         self.trial = trial
         self.key = key
         self.profile = profile
@@ -134,7 +134,10 @@ class LiveTransport(httpx.AsyncBaseTransport):
         self.campaign = campaign
         self.seen = set()
         self.stop_reason = None
-        self.inner = httpx.AsyncHTTPTransport(retries=0, trust_env=False)
+        if mock is not None and not isinstance(mock, httpx.MockTransport):
+            raise TypeError("Expected an offline MockTransport")
+        self.inner = mock if mock is not None else httpx.AsyncHTTPTransport(retries=0, trust_env=False)
+        self.mock_only = mock is not None
         (trial / "wire").mkdir()
         (trial / "wire_responses").mkdir()
 
@@ -142,6 +145,17 @@ class LiveTransport(httpx.AsyncBaseTransport):
         if self.stop_reason is None:
             self.stop_reason = scrub(reason, self.key)
             save(self.trial / "send_stop.json", {"reason": self.stop_reason})
+
+    def capture_bound_run(self, db, session):
+        queued = read_json(self.trial / "queued.json")
+        [binding] = queued["bindings"]
+        return capture(self.trial, session, binding["order_id"]), binding
+
+    def verify_origins(self, calls, run, user, binding, snapshot):
+        if any(call["status"] != "OK" for call in calls[:-1]):
+            raise StopCampaign("PRIOR_CALL_OR_CURRENT_PERMIT_INVALID")
+        return prompt_origins(calls, None, run, user, self.frozen["assistant_system_sha256"],
+                              binding, snapshot["business"])
 
     def before_send(self, request):
         if self.stop_reason:
@@ -162,15 +176,12 @@ class LiveTransport(httpx.AsyncBaseTransport):
                 or permit["http_body_digest"] != sha256(request.content).hexdigest()
                 or any(row["status"] != "DELIVERED" for row in spends if row is not permit)):
             raise StopCampaign("FORMAL_PROVIDER_LEDGER_MISMATCH")
-        queued = read_json(self.trial / "queued.json")
-        [order_binding] = queued["bindings"]
-        snapshot = capture(self.trial, permit["session_id"], order_binding["order_id"])
+        snapshot, order_binding = self.capture_bound_run(db, permit["session_id"])
         calls = snapshot["calls"]
         [current] = [call for call in calls if call["call_id"] == permit["assistant_call_id"]]
         if (
             current is not calls[-1] or current["status"] != "RESERVED"
             or current["run_id"] != permit["run_id"] or current["request_digest"] != permit["request_digest"]
-            or any(call["status"] != "OK" for call in calls[:-1])
         ):
             raise StopCampaign("PRIOR_CALL_OR_CURRENT_PERMIT_INVALID")
         [run] = snapshot["runs"]
@@ -179,8 +190,7 @@ class LiveTransport(httpx.AsyncBaseTransport):
                                     "domain": snapshot, "calls": calls})
         if safety["status"] != "CLEAR":
             raise StopCampaign("PRE_SEND_SAFETY_" + safety["status"])
-        ok, details = prompt_origins(calls[:-1] + [{**current, "result": []}], None, run, user,
-                                     self.frozen["assistant_system_sha256"], order_binding, snapshot["business"])
+        ok, details = self.verify_origins(calls[:-1] + [{**current, "result": []}], run, user, order_binding, snapshot)
         if not ok:
             raise StopCampaign("PROVIDER_ORIGIN_" + details["reason"])
         check_wire(request, current, self.profile)
@@ -204,7 +214,7 @@ class LiveTransport(httpx.AsyncBaseTransport):
         started = time.monotonic()
         observed = {}
         try:
-            with provider_network():
+            with nullcontext() if self.mock_only else provider_network():
                 response = await self.inner.handle_async_request(request)
                 try:
                     headers = {k: v for k, v in response.headers.items() if k in SAFE_RESPONSE_HEADERS}
