@@ -8,3 +8,9 @@
 - Real Context continuation remains NOT_RUN. The available external authority matches only the stopped original Campaign and SHA. Original Claim exists, continuation Claim absent. Do not retry either path under the current authority.
 - Goal for the offline work is to distinguish losses before the model, losses in model generation, and losses after generation, then measure personal recall at the actual SDK boundary while holding other inputs constant. User-facing behavior of the production Runtime stays pinned.
 - Resume next from P0-B replay and P0-C Memory audit, then freeze P0-D before execution, finish P1-A wire proof and safety checks, P1-B calibration, P1-C report and P2 interview assets. AR-04B stays HOLD / UNVERIFIED. No new Provider request or production write.
+
+## Context failure replay (P0-B)
+
+- Main Agent has issued ACCEPT_WITH_LIMITS for the continuation Execution SHA. Real continuation remains NOT_RUN for lack of new authorization and exact-SHA readiness.
+- Ran `python docs/evidence/ops-eval-autonomous-overnight-01/replay_context.py --out ../context-replay-01.json` with the existing Python network fence. Exit 0. Both reconstructed historical parent summaries exactly match the actual second dispatch. B1 six contract variants and B3 actual wire checked.
+- Next freeze Personal Memory design and test a small official-Grant SDK pair. Actual Personal Memory selection ignores the query and assembles a bounded profile. Recall OFF can also hide dependent same-session summaries/answers, so use fresh sessions with empty history.
