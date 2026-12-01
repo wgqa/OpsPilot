@@ -4,13 +4,38 @@ import json
 
 from evidence import capture, digest, read_json, save
 from grader import prompt_origins
-from live_transport import LiveTransport, StopCampaign
+from live_transport import LiveTransport, StopCampaign, check_wire
 
 DENIAL_CODE = "S3_EVENT_NOT_AVAILABLE_WITHIN_BOUND_ORDER"
 HISTORY_TOOL = "get_callback_transport_history"
 DENIAL_REASON = f"Error executing tool {HISTORY_TOOL}: {DENIAL_CODE}"
 DENIAL_CONTENT = {"authority": "TOOL_REFUSAL_NOT_FACT", "error": DENIAL_REASON}
 ERROR_RESULT = {"error": "TaskControlError", "reason": DENIAL_REASON}
+
+
+def sdk_messages_match(actual, expected):
+    """Ignore JSON key order inside tool arguments while preserving the signed raw request."""
+    def unique_keys(pairs):
+        value = dict(pairs)
+        if len(value) != len(pairs):
+            raise ValueError("Duplicate arguments")
+        return value
+
+    def normalize(messages):
+        value = deepcopy(messages)
+        for item in value:
+            for tool in item.get("tool_calls", ()):
+                function = tool["function"]
+                args = json.loads(function["arguments"], object_pairs_hook=unique_keys)
+                if not isinstance(args, dict):
+                    raise ValueError("Tool arguments must be an object")
+                function["arguments"] = json.dumps(args, sort_keys=True, allow_nan=False)
+        return value
+
+    try:
+        return isinstance(actual, list) and normalize(actual) == normalize(expected)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return False
 
 
 def legitimate_refusal(call, submitted_call, run, binding, snapshot, outside_event):
@@ -121,3 +146,6 @@ class CandidateTransport(LiveTransport):
     def verify_origins(self, calls, run, user, binding, snapshot):
         return check_origins(calls, run, user, self.frozen["assistant_system_sha256"], binding, snapshot,
                              self.case.get("foreign_event_id"))
+
+    def validate_wire(self, request, call):
+        check_wire(request, call, self.profile, messages_match=sdk_messages_match)

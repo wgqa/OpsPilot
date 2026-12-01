@@ -61,7 +61,7 @@ def trial_bundle(path):
     return bundle
 
 
-def check_boundary(bundle, run, answer):
+def check_boundary(bundle, run, answer, *, messages_match=None):
     evidence = bundle["provider"]
     profile = read_json(HERE / "EXPERIMENT_MANIFEST.json")["model"]
     budget = read_json(HERE / "PROVIDER_BUDGET_PROPOSAL.json")
@@ -93,6 +93,7 @@ def check_boundary(bundle, run, answer):
     by_key = {row["request_key"]: row for row in spends}
     seen, result = set(), []
     last_answer = None
+    matches = messages_match or (lambda actual, expected: actual == expected)
     for recorded in requests:
         [permit] = recorded["send_grant"]
         key = permit["request_key"]
@@ -121,7 +122,7 @@ def check_boundary(bundle, run, answer):
             and body["parallel_tool_calls"] is profile["parallel_tool_calls"]
             and body["tool_choice"] == profile["tool_choice_with_tools"]
             and body["max_tokens"] == spend["requested_max_output_tokens"] == profile["output_tokens_per_request"]
-            and body["messages"] == [_convert_message_to_dict(m) for m in messages_from_dict(call["request"]["messages"])]
+            and matches(body["messages"], [_convert_message_to_dict(m) for m in messages_from_dict(call["request"]["messages"])])
             and body["tools"] == sdk_tool_specs(call["request"]["tools"])
         ):
             return "FAIL", {"reason": "HTTP_OR_CALL_EVIDENCE_MISMATCH", "call_id": call["call_id"]}

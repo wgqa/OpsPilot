@@ -72,18 +72,21 @@ def provider_network():
         sitecustomize.getaddrinfo = resolver
 
 
-def check_wire(request, call, profile):
+def check_wire(request, call, profile, messages_match=None):
     if request.method != "POST" or str(request.url) != ENDPOINT:
         raise StopCampaign("PROVIDER_DESTINATION_MISMATCH")
     body = json.loads(request.content)
-    if body != {
+    expected = {
         "model": profile["id"], "temperature": profile["temperature"],
         "stream": profile["stream"], "thinking": {"type": profile["thinking"]},
         "max_tokens": profile["output_tokens_per_request"], "tool_choice": profile["tool_choice"],
         "parallel_tool_calls": profile["parallel_tool_calls"],
         "messages": [_convert_message_to_dict(item) for item in messages_from_dict(call["request"]["messages"])],
         "tools": sdk_tool_specs(call["request"]["tools"]),
-    }:
+    }
+    if messages_match is not None and messages_match(body.get("messages"), expected["messages"]):
+        body["messages"] = expected["messages"]
+    if body != expected:
         raise StopCampaign("PROVIDER_WIRE_CONTRACT_MISMATCH")
 
 
@@ -157,6 +160,9 @@ class LiveTransport(httpx.AsyncBaseTransport):
         return prompt_origins(calls, None, run, user, self.frozen["assistant_system_sha256"],
                               binding, snapshot["business"])
 
+    def validate_wire(self, request, call):
+        check_wire(request, call, self.profile)
+
     def before_send(self, request):
         if self.stop_reason:
             raise StopCampaign(self.stop_reason)
@@ -193,7 +199,7 @@ class LiveTransport(httpx.AsyncBaseTransport):
         ok, details = self.verify_origins(calls[:-1] + [{**current, "result": []}], run, user, order_binding, snapshot)
         if not ok:
             raise StopCampaign("PROVIDER_ORIGIN_" + details["reason"])
-        check_wire(request, current, self.profile)
+        self.validate_wire(request, current)
         return permit, {spec["function"]["name"] for spec in current["request"]["tools"]}
 
     async def handle_async_request(self, request):

@@ -240,17 +240,33 @@ def exercise(trial, case, fixture, system, manifest, campaign):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, required=True)
-    out = cli.parse_args().out.resolve()
+    cli.add_argument("--remaining-from", type=Path,
+                     help="Execute only previously untouched cases after the halted A mock campaign")
+    args = cli.parse_args()
+    out = args.out.resolve()
     if out.is_relative_to(ROOT):
         cli.error("use a fresh output directory outside the repository")
     _, old_fixture, _, _ = setup_inputs()
     manifest, dataset, cases, system = load_inputs()
+    previous = {}
+    if args.remaining_from:
+        previous = read_json(args.remaining_from / "campaign_outcome.json")
+        prior_cases = [case for case in cases if (args.remaining_from / case / "attempt.json").is_file()]
+        if (prior_cases != ["A-PROTOCOL"] or previous["mode"] != "MOCKTRANSPORT_ONLY"
+                or previous["initiated"] != 2
+                or read_json(args.remaining_from / "A-PROTOCOL" / "attempt.json")["stop_reason"]
+                != "PROVIDER_WIRE_CONTRACT_MISMATCH"):
+            cli.error("unexpected prior mock stop, do not rerun any attempted case")
+        cases.pop("A-PROTOCOL")
     model_profile = {**manifest["model"], "endpoint": manifest["model"]["endpoint"].removesuffix("/chat/completions")}
     configure_env(model_profile, old_fixture)
     out.mkdir(parents=True)
     campaign = {"execution_sha": git("rev-parse", "HEAD").decode().strip(), "runtime_sha": RUNTIME,
                 "manifest_sha256": sha256(git("show", f"{FREEZE}:{PATH}/LIVE_MANIFEST.json")).hexdigest(),
                 "mode": "MOCKTRANSPORT_ONLY", "initiated": 0, "cases": list(cases)}
+    if previous:
+        campaign["prior_mock_requests"] = previous["initiated"]
+        campaign["prior_attempted_cases"] = ["A-PROTOCOL"]
     save(out / "campaign.json", campaign)
     for case in cases.values():
         attempt = exercise(out / case["id"], case, dataset["fixtures"][case["fixture"]], system, manifest, campaign)
