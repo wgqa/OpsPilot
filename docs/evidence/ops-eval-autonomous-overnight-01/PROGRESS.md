@@ -32,3 +32,9 @@
 - SYNTHESIS.md reports separate Fixture, SDK Mock, live business and Context evidence and aligns both original/new Context campaign rows without pooling denominators.
 - MEMORY_ADMISSION_DRAFT.md and MEMORY_BUDGET_PROPOSAL.json document the smallest follow-on entry scope, peak ceiling USD 0.028974 and current NOT_RUN. No actual Memory send or live execution SHA.
 - Next finish the interview asset and final integrity/remote checks.
+
+## Closed implementation candidate (P2)
+
+- INTERVIEW_NOTES.md is anchored to commit 8f2e4b7e. MORNING_REPORT.md links all requested outputs and the final candidate branch. The candidate commit itself provides the exact final HEAD.
+- Context continuation remote verified at f58ad487; one SUMMARY, app USD 0.002077, estimate USD 0.000229212, invoice unverified. Do not retry either Context Campaign. The original and continuation Claim remain unchanged.
+- True Memory, D/F, holdout and full product reruns remain NOT_RUN. AR-04B stays HOLD / UNVERIFIED. Future work requires independent review and a separate Memory decision, not a third Context batch.
