@@ -26,3 +26,9 @@
 - New authorization and independent readiness matched the published digests. Exact b7061115 once, new external output, claim preserved. One real Q2-HYBRID SUMMARY, then CONTEXT_SUMMARY_ITEM_INVALID, 3 NOT_RUN, no retries. Original Claim retained. Archive remotely verified at f58ad487 and merged only into this evidence candidate. The original program scoring and past packs remain intact. See ../ops-eval-04-a-continuation/live-01/REPORT.md.
 - Historical Provider replay verified 28 files, two review bindings and 10/10 controls. New failure-specific decision evidence 11/11. Kept first utility import failure. See FAILURE_TAXONOMY.md.
 - No further Context paid action. Next compile the cross-campaign denominators and interview knowledge asset, and document Memory's zero-fee readiness boundaries.
+
+## Cross-campaign synthesis (P1-C)
+
+- SYNTHESIS.md reports separate Fixture, SDK Mock, live business and Context evidence and aligns both original/new Context campaign rows without pooling denominators.
+- MEMORY_ADMISSION_DRAFT.md and MEMORY_BUDGET_PROPOSAL.json document the smallest follow-on entry scope, peak ceiling USD 0.028974 and current NOT_RUN. No actual Memory send or live execution SHA.
+- Next finish the interview asset and final integrity/remote checks.
