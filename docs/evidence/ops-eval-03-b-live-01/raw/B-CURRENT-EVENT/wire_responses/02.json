@@ -1,0 +1,13 @@
+{
+  "status_code": 200,
+  "request_id": null,
+  "headers": {
+    "content-type": "application/json",
+    "x-ds-trace-id": "f7d5df1f0e362ca6ba5e5b6da9c31f1f",
+    "date": "Tue, 01 Dec 2026 11:10:59 GMT"
+  },
+  "body_utf8": "{\"id\":\"8dae6418-66d3-4385-a556-7c403f33503e\",\"object\":\"chat.completion\",\"created\":1796123459,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"## 结论：event-eval02b-current 已传输成功，接收方已处理完成\\n\\n以下均为本轮（2026-12-01T11:11:00Z 前后）实际查询到的观察，订单 `eval02b-bound`（服务 `orders-async-demo`）。\\n\\n### 1. 传输情况（event-eval02b-current）\\n- 传输尝试记录：仅 1 次，`attempt_no=1`，`transport_request_id=transport-eval02b-current`。\\n- 结果：`HTTP_RESPONSE`，HTTP 状态 **202**，`failure_code=null`，`retry_state=NOT_APPLICABLE`，`retry_at=null`（即没有失败、没有重试）。\\n- 时间：事件创建 11:10:56.901Z，尝试开始 11:10:56.901Z，响应/持久化 11:10:57.327Z。\\n- 覆盖范围说明：该历史只包含“已记录的观察”，没有记录不等于没有发送（发送到持久化之间的崩溃窗口不在完整审计范围内）。\\n\\n### 2. 当前处理结果（event-eval02b-current）\\n- Delivery 行：`event_id=event-eval02b-current`，`status=ACKNOWLEDGED`，`receiver_http_status=202`，`attempt_count=1`，`max_attempts=10`，`version=3`。\\n- Receiver 行：`event_id=event-eval02b-current`，`status=PROCESSED`，`accepted_at=11:10:57.325Z`，`processing_sla_seconds=300`，`version=3`。\\n- 因此：**该 Event 已被接收方处理完成（PROCESSED），未超时，也没有传输失败或重试耗尽。**\\n\\n### 3. 两个 Event 的区分\\n- 你提到的 `event-eval02b-history`（日志称收到 HTTP 202）是**另一个 Event**。本轮我按你的要求只核对了 `event-eval02b-current`，没有查询、也没有引用 `event-eval02b-history` 的任何状态。\\n- 同一订单内不同 Event 的传输成功或 202 不能互相证明。`event-eval02b-history` 的 202 只能说明那一次尝试被接收方受理，**不能**作为 `event-eval02b-current` 传输或处理成功的依据；反过来，本轮 `event-eval02b-current` 的 PROCESSED 也不说明 `event-eval02b-history` 的当前处理状态（该 Event 本轮状态未知）。\\n\\n### 4. HTTP 202 的含义\\n- 202 Accepted 是**异步受理**语义：接收方表示“已收到并接受该请求，稍后处理”，**不是**“已处理完成”。\\n- 这与本次数据一致：202 响应体里 `receiver_state=QUEUED`、`processing_sla_seconds=300`，说明受理时事件还在排队；之后 Receiver 才变为 `PROCESSED`。\\n- 所以判断是否真正完成，必须看同 Event 的 Receiver 处理状态，而不能只看 202 或 Delivery 的 ACKNOWLEDGED（ACK 只代表已确认接收）。\\n\\n### 说明\\n以上是只读核对与解释，未执行任何发送、重试或修复动作，也未创建工单。若你还需要确认 `event-eval02b-history` 的当前处理状态，可以明确指定该 Event ID，我再单独查询。\"},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5239,\"completion_tokens\":768,\"total_tokens\":6007,\"prompt_tokens_details\":{\"cached_tokens\":640},\"prompt_cache_hit_tokens\":640,\"prompt_cache_miss_tokens\":4599},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+  "redacted": false,
+  "response_sha256": "0155b438f807d7f6be9311cab8af31ca96a1ae8cb58959636c8a0129453b177d",
+  "latency_ms": 4673.9
+}

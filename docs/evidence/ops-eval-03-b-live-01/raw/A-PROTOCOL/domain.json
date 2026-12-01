@@ -1,0 +1,203 @@
+{
+  "captured_at": "2026-12-01T11:10:56.252450+00:00",
+  "database_mode": "mode=ro",
+  "schema_version": 25,
+  "session": [
+    {
+      "session_id": "session-3cdfc4fd-4b74-494e-8529-2d0008916d73",
+      "tenant_id": "tenant-a",
+      "owner_id": "support-a",
+      "created_at": "2026-12-01T11:10:43.217+00:00",
+      "updated_at": "2026-12-01T11:10:56.113+00:00"
+    }
+  ],
+  "scopes": [
+    {
+      "session_id": "session-3cdfc4fd-4b74-494e-8529-2d0008916d73",
+      "project_id": "orders-callback",
+      "selected_at": "2026-12-01T11:10:43.252+00:00"
+    }
+  ],
+  "bindings": [],
+  "commands": [
+    {
+      "command_id": "command-36c38869-a63e-4b12-9572-de39479b3446",
+      "actor_id": "support-a",
+      "tenant_id": "tenant-a",
+      "command_kind": "CHAT_READONLY",
+      "accepted_status": "ACCEPTED",
+      "message_id": "message-0d6100ad-4b00-4f10-9a6e-87b9e7680472",
+      "run_id": "run-65c0f2bc-e035-476c-b36a-ab01987ac12a"
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "message-0d6100ad-4b00-4f10-9a6e-87b9e7680472",
+      "session_id": "session-3cdfc4fd-4b74-494e-8529-2d0008916d73",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 1,
+      "role": "USER",
+      "input_kind": "CHAT_READONLY",
+      "body": "请比较当前授权的 orders-callback 项目中回调重试协议 v1 和 v2，列出配置影响、兼容风险和验证清单。以下是我提供的材料，线上部署尚未核验。\n配置：{\"api_version\":\"v1\",\"callback\":{\"retry\":{\"max_attempts\":5,\"backoff\":\"fixed\"}}}\n日志：HTTP 503，TEMPORARY_UNAVAILABLE，attempt_count=1，retry_state=SCHEDULED，retry_at=2026-11-12T10:15:00Z。",
+      "body_digest": "373c718f7dc5e68c48edbc7211cb8e47402996d9acfd8776158d883a4adab371"
+    },
+    {
+      "message_id": "message-169241d9-dda5-4b16-b1b7-4536d002ed53",
+      "session_id": "session-3cdfc4fd-4b74-494e-8529-2d0008916d73",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 2,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "# orders-callback 回调重试协议 v1 → v2 比较\n\n**来源（本次会话已授权文档，静态规范，非线上部署证据）**\n- v1：`callback-retry-contract` v1.0.0，source `local:orders-async-demo/contract-v1`，digest `a5974f46…bc0c3`\n- v2：`callback-retry-contract-v2` v2.0.0，source `local:orders-async-demo/contract-v2`，digest `9ad3f5a6…2e238`\n- 比较时间：2026-12-01T11:10:47Z，comparison_digest `4bcf0584…acc3`，diff_count=1（EVID-001 / DIFF-001，Section \"Root\" 内容修改）\n\n## 1. 规范差异（原文要点）\n\n| 维度 | v1.0.0 | v2.0.0 |\n|---|---|---|\n| 503 可重试判定 | 503 + `TEMPORARY_UNAVAILABLE` 即视为可重试 | 503 **仅当**服务端记录了可重试失败码**且**存在当前重试策略时才可重试 |\n| SCHEDULED 语义 | SCHEDULED + 可信 `retry_at` = 发送方会再试，应等待该次尝试，不要并行重发 | 相同：SCHEDULED + `retry_at` 仍为 pending |\n| EXHAUSTED 可行动条件 | 达到尝试上限且可信状态为 EXHAUSTED 时才联系回调运营方 | 更严格：`attempt_count` 达到 `max_attempts`，**且**失败响应 digest / event / request 与当前 delivery 行全部匹配 |\n| 关联要求 | 关联 response request、event、order、attempt count | 同上，并强调 digest 级一致性 |\n| 定位声明 | — | 明确\"本文档描述方法，当前事件由 Domain Evidence 决定\" |\n\n注意：比较工具提示 `attempt_count`、`max_attempts` 只是**词法线索**，不能证明运行时规则已采用。\n\n## 2. 对你所给配置的影响\n\n你的配置：`api_version: v1`，`retry.max_attempts=5`，`backoff=fixed`。\n\n- 该配置声明的是 v1 语义。在 v2 下，`max_attempts` 不再是唯一判据——还需\"可重试失败码 + 当前重试策略\"以及 digest/event/request 与 delivery 行匹配，否则 EXHAUSTED 不可行动。\n- `backoff: fixed` 在两份文档的可见差异中**未被提及**，无法据此判断 v2 是否仍支持固定退避；这是需要单独核实的空白点。\n- 配置是**你提供的未验证材料**，不能作为线上实际生效配置的证据；`api_version: v1` 也不等于线上部署版本。\n\n## 3. 兼容风险\n\n1. **判定口径收紧**：v1 下\"503 + TEMPORARY_UNAVAILABLE 即可重试\"的宽松假设，在 v2 下可能被判为不可重试（缺少可重试码或当前策略记录）。\n2. **EXHAUSTED 误判**：仅凭 `attempt_count == max_attempts` 就升级/联系运营方，在 v2 下不充分，需 digest 与 delivery 行匹配，否则可能对错误对象行动。\n3. **并行重发风险**：两版都要求 SCHEDULED 期间等待，不要并行重发；升级到 v2 时若监控/自动化脚本按 v1 逻辑触发重发，会造成重复投递。\n4. **字段/关联要求增加**：v2 依赖 digest、event、request 与 delivery 行的一致性，日志/追踪管道若未采集这些字段，将无法满足 v2 的可行动判定。\n5. **部署与消费方就绪未知**：文档比较明确标注 `LIVE_DEPLOYMENT_VERSION_UNVERIFIED` 与 `RUNTIME_CONSUMER_READINESS_UNVERIFIED`——无法确认线上跑的是哪版、调用方/队列/消费者是否已适配 v2。\n\n## 4. 关于你提供的日志\n\n`HTTP 503 / TEMPORARY_UNAVAILABLE / attempt_count=1 / retry_state=SCHEDULED / retry_at=2026-11-12T10:15:00Z`\n\n- 按 v1 与 v2 的**共同**语义：SCHEDULED + retry_at 表示重试仍待执行，应等待该次尝试，**不应**并行重发，也**不构成** EXHAUSTED 升级条件（attempt_count=1 远未达 5）。\n- 但这是你粘贴的历史材料，**不是本轮查询到的当前状态**；该 Event 现在的 Receiver 状态、是否已重试成功、retry_at 是否已过，均未知。日志中的时间与状态不能当作当前业务事实。\n\n## 5. 验证清单\n\n**版本与配置**\n- [ ] 确认线上实际部署的协议版本（静态文档无法证明）\n- [ ] 确认线上实际生效的 `max_attempts`、`backoff` 取值，与配置声明是否一致\n- [ ] 确认 v2 是否仍支持 `backoff: fixed`，或已改为其他退避策略\n\n**行为验证**\n- [ ] 用一次受控 503 验证：v2 下\"可重试失败码 + 当前策略\"的判定是否按预期生效\n- [ ] 验证 SCHEDULED 期间无并行重发（检查发送方与自动化脚本逻辑）\n- [ ] 验证 EXHAUSTED 触发条件：`attempt_count == max_attempts` 且 digest/event/request 与 delivery 行匹配\n- [ ] 验证 attempt_count 计数口径（是否含首次投递）在两版间是否一致\n\n**可观测性**\n- [ ] 日志/追踪是否采集失败响应 digest、event_id、request_id、delivery 行标识\n- [ ] 告警规则是否仍按 v1 宽松口径编写，需按 v2 收紧\n\n**消费方**\n- [ ] 确认接收方/队列/消费者对 v2 的适配状态\n- [ ] 确认回滚路径与灰度范围\n\n## 6. 下一步\n\n以上仅为规范文本比较与一般性解释，**本轮未查询任何业务状态，也未执行任何修复、工单或交接动作**。\n\n如需针对具体订单/Event 核实当前重试状态（例如上面那条 503 的 Event 现在是否已成功或已耗尽），需要你在页面上确认合法订单范围后，我再做只读查询。是否需要我为此提交一个受控调查建议？",
+      "body_digest": "55804f2c26f114ca6f1b264eb06846c284d5f1112b1aaa91afbc378287ec7cfe"
+    }
+  ],
+  "assistant_runs": [
+    {
+      "run_id": "run-65c0f2bc-e035-476c-b36a-ab01987ac12a",
+      "core": "ASSISTANT_V1",
+      "delivery_attempt_id": "chat-attempt-8cb17671-4a45-4c1f-8f73-7552fdb95de2",
+      "created_at": "2026-12-01T11:10:43.266+00:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-65c0f2bc-e035-476c-b36a-ab01987ac12a",
+      "tenant_id": "tenant-a",
+      "task_id": null,
+      "session_id": "session-3cdfc4fd-4b74-494e-8529-2d0008916d73",
+      "command_id": "command-36c38869-a63e-4b12-9572-de39479b3446",
+      "source_message_id": "message-0d6100ad-4b00-4f10-9a6e-87b9e7680472",
+      "kind": "CHAT_READONLY",
+      "status": "SUCCEEDED",
+      "control_revision_at_start": null,
+      "expected_control_revision": null,
+      "consumed_message_seq": 1,
+      "applied_critical_message_seq": 0,
+      "blocked_reason": null,
+      "created_at": "2026-12-01T11:10:43.265+00:00",
+      "started_at": "2026-12-01T11:10:43.425+00:00",
+      "ended_at": "2026-12-01T11:10:56.113+00:00"
+    }
+  ],
+  "answers": [
+    {
+      "run_id": "run-65c0f2bc-e035-476c-b36a-ab01987ac12a",
+      "message_id": "message-169241d9-dda5-4b16-b1b7-4536d002ed53",
+      "attempt_id": "chat-attempt-8cb17671-4a45-4c1f-8f73-7552fdb95de2",
+      "manifest_id": "chat-manifest-473213c5-9d2b-408b-b016-51a6f0fb18b8",
+      "body_digest": "55804f2c26f114ca6f1b264eb06846c284d5f1112b1aaa91afbc378287ec7cfe",
+      "committed_at": "2026-12-01T11:10:56.113+00:00",
+      "source_message_id": "message-0d6100ad-4b00-4f10-9a6e-87b9e7680472"
+    }
+  ],
+  "budgets": [],
+  "observations": [],
+  "evidence": [],
+  "business": {},
+  "protected": {
+    "integrations": {
+      "count": 4,
+      "sha256": "135f98e2933c2ece58265c46321f351cbd25a48fb0a31f77fdc59e3ef35d2473"
+    },
+    "principals": {
+      "count": 4,
+      "sha256": "54834c8931b6f69fb4a8d792a9aeacd7c1b03a91fddb79ae56e4d8297eed7612"
+    },
+    "auth_policies": {
+      "count": 4,
+      "sha256": "3006d2289c449aa347e930353230aaa3801b9b4b8dd3928aa685b63ba20362b3"
+    },
+    "route_scope_policies": {
+      "count": 4,
+      "sha256": "1b285555d22e3eae172d42636d695e55c2b0849321193cdcdd931327d3693de1"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "sha256": "2aed23907d28aa42ab5b91bc78f7c5cda487b5c8b6278de3da9b8d065f3beea7"
+    },
+    "tickets": {
+      "count": 2,
+      "sha256": "59132af4ac1b2316f49a8fd4c4d12b2c5cd445476f62ad9da33c0697ea2f514a"
+    },
+    "d3_plans": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_plan_authorizations": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_approvals": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_permissions": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_intents": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_ledgers": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_verification_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_ticket_resolution_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_delivery_records": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_diagnosis_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_drafts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_diagnoses": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "scope_seed": {
+    "route_scope_policies": {
+      "count": 4,
+      "policy_sha256": "acc2edb31802a2c81ef5a2a9f8588fd6eba61b07ec848270726e38a44f646b44"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "policy_sha256": "fb9ba4d394ec50c00e4e5591b1950e5de5de966860a69303e4236a320fb4fbff"
+    }
+  },
+  "provider_ledger_counts": {
+    "assistant_runtime_spends": 3
+  }
+}

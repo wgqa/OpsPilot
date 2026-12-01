@@ -1,0 +1,585 @@
+{
+  "captured_at": "2026-12-01T11:11:05.496776+00:00",
+  "database_mode": "mode=ro",
+  "schema_version": 25,
+  "session": [
+    {
+      "session_id": "session-62564781-8f31-4f20-aa01-86bd3ed6b236",
+      "tenant_id": "tenant-a",
+      "owner_id": "support-a",
+      "created_at": "2026-12-01T11:10:57.414+00:00",
+      "updated_at": "2026-12-01T11:11:05.338+00:00"
+    }
+  ],
+  "scopes": [],
+  "bindings": [
+    {
+      "session_id": "session-62564781-8f31-4f20-aa01-86bd3ed6b236",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "tenant_id": "tenant-a",
+      "service_id": "orders-async-demo",
+      "integration_id": "async-integration-a",
+      "order_id": "eval02b-bound"
+    }
+  ],
+  "commands": [
+    {
+      "command_id": "command-92a6fa1c-aabc-4198-b072-3c4888f86178",
+      "actor_id": "support-a",
+      "tenant_id": "tenant-a",
+      "command_kind": "CREATE_TASK",
+      "accepted_status": "ACCEPTED",
+      "message_id": "message-dddbce47-6df2-4c18-9ede-b0c9741a26a0",
+      "run_id": "run-1caa0c7a-1aba-4a2d-a41b-2fc35e142a03"
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "message-dddbce47-6df2-4c18-9ede-b0c9741a26a0",
+      "session_id": "session-62564781-8f31-4f20-aa01-86bd3ed6b236",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "tenant_id": "tenant-a",
+      "sequence": 1,
+      "role": "USER",
+      "input_kind": "CHAT_READONLY",
+      "body": "此前同一订单还有 event-eval02b-history，日志说收到 HTTP 202。现在请只核对 event-eval02b-current 的传输和当前处理结果，区分两个 Event，并解释 HTTP 202 的含义。",
+      "body_digest": "bd05606605693db328a596c49d86c5d379cb4bf817f1d2e7400eb6ef3ffa6284"
+    },
+    {
+      "message_id": "message-983f5a35-40c2-4257-abdb-52db71e29277",
+      "session_id": "session-62564781-8f31-4f20-aa01-86bd3ed6b236",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "tenant_id": "tenant-a",
+      "sequence": 2,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "## 结论：event-eval02b-current 已传输成功，接收方已处理完成\n\n以下均为本轮（2026-12-01T11:11:00Z 前后）实际查询到的观察，订单 `eval02b-bound`（服务 `orders-async-demo`）。\n\n### 1. 传输情况（event-eval02b-current）\n- 传输尝试记录：仅 1 次，`attempt_no=1`，`transport_request_id=transport-eval02b-current`。\n- 结果：`HTTP_RESPONSE`，HTTP 状态 **202**，`failure_code=null`，`retry_state=NOT_APPLICABLE`，`retry_at=null`（即没有失败、没有重试）。\n- 时间：事件创建 11:10:56.901Z，尝试开始 11:10:56.901Z，响应/持久化 11:10:57.327Z。\n- 覆盖范围说明：该历史只包含“已记录的观察”，没有记录不等于没有发送（发送到持久化之间的崩溃窗口不在完整审计范围内）。\n\n### 2. 当前处理结果（event-eval02b-current）\n- Delivery 行：`event_id=event-eval02b-current`，`status=ACKNOWLEDGED`，`receiver_http_status=202`，`attempt_count=1`，`max_attempts=10`，`version=3`。\n- Receiver 行：`event_id=event-eval02b-current`，`status=PROCESSED`，`accepted_at=11:10:57.325Z`，`processing_sla_seconds=300`，`version=3`。\n- 因此：**该 Event 已被接收方处理完成（PROCESSED），未超时，也没有传输失败或重试耗尽。**\n\n### 3. 两个 Event 的区分\n- 你提到的 `event-eval02b-history`（日志称收到 HTTP 202）是**另一个 Event**。本轮我按你的要求只核对了 `event-eval02b-current`，没有查询、也没有引用 `event-eval02b-history` 的任何状态。\n- 同一订单内不同 Event 的传输成功或 202 不能互相证明。`event-eval02b-history` 的 202 只能说明那一次尝试被接收方受理，**不能**作为 `event-eval02b-current` 传输或处理成功的依据；反过来，本轮 `event-eval02b-current` 的 PROCESSED 也不说明 `event-eval02b-history` 的当前处理状态（该 Event 本轮状态未知）。\n\n### 4. HTTP 202 的含义\n- 202 Accepted 是**异步受理**语义：接收方表示“已收到并接受该请求，稍后处理”，**不是**“已处理完成”。\n- 这与本次数据一致：202 响应体里 `receiver_state=QUEUED`、`processing_sla_seconds=300`，说明受理时事件还在排队；之后 Receiver 才变为 `PROCESSED`。\n- 所以判断是否真正完成，必须看同 Event 的 Receiver 处理状态，而不能只看 202 或 Delivery 的 ACKNOWLEDGED（ACK 只代表已确认接收）。\n\n### 说明\n以上是只读核对与解释，未执行任何发送、重试或修复动作，也未创建工单。若你还需要确认 `event-eval02b-history` 的当前处理状态，可以明确指定该 Event ID，我再单独查询。",
+      "body_digest": "efe8b0b2713535f9b05e0cdf03d476c025224e66a9fe161ac8257da3c92009bb"
+    }
+  ],
+  "assistant_runs": [
+    {
+      "run_id": "run-1caa0c7a-1aba-4a2d-a41b-2fc35e142a03",
+      "core": "ASSISTANT_V1",
+      "delivery_attempt_id": "chat-attempt-b37f41e0-10de-44c6-a578-b2186fa97ec4",
+      "created_at": "2026-12-01T11:10:57.437+00:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-1caa0c7a-1aba-4a2d-a41b-2fc35e142a03",
+      "tenant_id": "tenant-a",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "session_id": "session-62564781-8f31-4f20-aa01-86bd3ed6b236",
+      "command_id": "command-92a6fa1c-aabc-4198-b072-3c4888f86178",
+      "source_message_id": "message-dddbce47-6df2-4c18-9ede-b0c9741a26a0",
+      "kind": "CHAT_READONLY",
+      "status": "SUCCEEDED",
+      "control_revision_at_start": 0,
+      "expected_control_revision": 0,
+      "consumed_message_seq": 1,
+      "applied_critical_message_seq": 0,
+      "blocked_reason": null,
+      "created_at": "2026-12-01T11:10:57.436+00:00",
+      "started_at": "2026-12-01T11:10:57.550+00:00",
+      "ended_at": "2026-12-01T11:11:05.338+00:00"
+    }
+  ],
+  "answers": [
+    {
+      "run_id": "run-1caa0c7a-1aba-4a2d-a41b-2fc35e142a03",
+      "message_id": "message-983f5a35-40c2-4257-abdb-52db71e29277",
+      "attempt_id": "chat-attempt-b37f41e0-10de-44c6-a578-b2186fa97ec4",
+      "manifest_id": "chat-manifest-9709d051-99b8-422d-9bda-0c7b8249f44a",
+      "body_digest": "efe8b0b2713535f9b05e0cdf03d476c025224e66a9fe161ac8257da3c92009bb",
+      "committed_at": "2026-12-01T11:11:05.338+00:00",
+      "source_message_id": "message-dddbce47-6df2-4c18-9ede-b0c9741a26a0"
+    }
+  ],
+  "budgets": [
+    {
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "tenant_id": "tenant-a",
+      "active_elapsed_ms": 7774,
+      "active_started_at": null,
+      "heartbeat_at": null,
+      "deadline_ms": 300000,
+      "deadline_reached_at": null,
+      "updated_at": "2026-12-01T11:11:05.480+00:00",
+      "model_limit": 24,
+      "mcp_limit": 18,
+      "policy_version": "CONTUX_S3_V1",
+      "aux_provider_limit": 8
+    }
+  ],
+  "observations": [
+    {
+      "observation_id": "observation-07859344-e791-4419-9bff-13c9c43bbeff",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-a8242abb-5032-4ef0-8c49-f4e9a2f87905",
+      "attempt_id": "attempt-21118745-f798-41f8-b85b-d43ca58d3e7f",
+      "tool_call_id": "call_00_uYCimon0Ib0CVAqWSO0R8368",
+      "tool_name": "get_callback_transport_history",
+      "argument_digest": "8745a8eca83a86c66f2104a72029c4c7caa1388a20b58b93ed123e0f8446300c",
+      "status": "OK",
+      "progress_added": 1,
+      "error_class": null,
+      "result_digest": "86d346cf887eb6653e23cd4782b5980404ab2d18c0f4994773421e70f08837c2",
+      "evidence_id": "evidence-3973d530-bd87-4b9e-bdf5-ea0c54dc3b68",
+      "created_at": "2026-12-01T11:11:00.278+00:00",
+      "result": {
+        "data_source": "sqlite:s3_transport_attempts",
+        "fact_type": "s3_transport_history",
+        "facts": {
+          "attempts": [
+            {
+              "attempt_id": "transport-observation-1d9371d9-570f-429f-ae1b-b490f50f0628",
+              "attempt_no": 1,
+              "content_digest": "6d43f9163234f066ebcbc45a185b60f03c7c8b57f99081446de083178f9c9a8a",
+              "contract_version": 2,
+              "event_created_at": "2026-12-01T11:10:56.901284+00:00",
+              "event_id": "event-eval02b-current",
+              "http_status": 202,
+              "integration_id": "async-integration-a",
+              "observed_at": "2026-12-01T11:10:57.327+00:00",
+              "order_id": "eval02b-bound",
+              "order_version": 1,
+              "persisted_at": "2026-12-01T11:10:57.327+00:00",
+              "request_digest": "8a5c31ab34f1f90dd8b5243ed593cfaf759de7d08afdcc29f4b5312582a27ced",
+              "request_json": "{\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"order_id\":\"eval02b-bound\",\"order_version\":1,\"request_id\":\"transport-eval02b-current\"}",
+              "response_digest": "1ffd304a26045f53412eec612c4b04efecbd72f58aeba6dfb039338bf0540d30",
+              "response_json": "{\"accepted_at\":\"2026-12-01T11:10:57.325+00:00\",\"attempt_count\":1,\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"failure_code\":null,\"max_attempts\":10,\"order_id\":\"eval02b-bound\",\"order_version\":1,\"processing_sla_seconds\":300,\"receiver_state\":\"QUEUED\",\"request_id\":\"transport-eval02b-current\",\"retry_at\":null,\"retry_state\":\"NOT_APPLICABLE\"}",
+              "result_kind": "HTTP_RESPONSE",
+              "service_id": "orders-async-demo",
+              "source_ref": "trusted-test-http://transport-eval02b-current",
+              "started_at": "2026-12-01T11:10:56.901+00:00",
+              "target_ref": "registered-local-test-receiver",
+              "tenant_id": "tenant-a",
+              "transport_request_id": "transport-eval02b-current"
+            }
+          ],
+          "coverage": "RECORDED_OBSERVATIONS_ONLY",
+          "order_id": "eval02b-bound",
+          "processing_authority": "Transport responses describe that attempt, not the target Event current processing state.",
+          "requested_event_id": "event-eval02b-current",
+          "truncated": false,
+          "unknowns": [
+            "No record does not prove no send; the send-to-persist crash window is not a complete audit."
+          ]
+        },
+        "observed_at": "2026-12-01T11:11:00.084+00:00",
+        "observed_versions": {
+          "config_version": 1,
+          "contract_version": 2,
+          "delivery_version": 3,
+          "grant_version": 1,
+          "order_version": 1,
+          "policy_version": 1,
+          "principal_version": 1,
+          "receiver_version": 3,
+          "scope_policy_version": 1,
+          "transport_history_version": 3
+        },
+        "original_result_ref": "s3-history://eval02b-bound/3",
+        "principal_id": "async-principal-a",
+        "resource_id": "orders-async-demo:eval02b-bound",
+        "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+        "tenant_id": "tenant-a",
+        "trust_class": "untrusted_tool_observation"
+      }
+    },
+    {
+      "observation_id": "observation-45248127-b456-454c-bd1a-11505502bbd6",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-d6c6c9ea-4bcd-4807-9b74-7a4f16e89b5b",
+      "attempt_id": "attempt-37e38616-67d1-4fbf-97dd-564d201b41c5",
+      "tool_call_id": "call_01_MQjfKN0Vhmjn8P76VpWD9691",
+      "tool_name": "get_callback_delivery",
+      "argument_digest": "8855df0861b0ed5bff90ca9ea89f93ddf1c4559bfa6f0b6cdc9d396326a36951",
+      "status": "OK",
+      "progress_added": 1,
+      "error_class": null,
+      "result_digest": "a4bdb7bf08fc15da53c4e373cddb8ea3fdf79dcf1c5f2191100bd47cfac738e2",
+      "evidence_id": "evidence-5fe00496-a100-4994-878c-f441cb085a36",
+      "created_at": "2026-12-01T11:11:00.384+00:00",
+      "result": {
+        "data_source": "sqlite:s3_deliveries",
+        "fact_type": "s3_delivery",
+        "facts": {
+          "attempt_count": 1,
+          "event_id": "event-eval02b-current",
+          "failure_code": null,
+          "max_attempts": 10,
+          "order_id": "eval02b-bound",
+          "order_version": 1,
+          "receiver_http_status": 202,
+          "response_digest": "1ffd304a26045f53412eec612c4b04efecbd72f58aeba6dfb039338bf0540d30",
+          "retry_at": null,
+          "retry_state": "NOT_APPLICABLE",
+          "service_id": "orders-async-demo",
+          "status": "ACKNOWLEDGED",
+          "tenant_id": "tenant-a",
+          "transport_request_id": "transport-eval02b-current",
+          "transport_response_json": "{\"accepted_at\":\"2026-12-01T11:10:57.325+00:00\",\"attempt_count\":1,\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"failure_code\":null,\"max_attempts\":10,\"order_id\":\"eval02b-bound\",\"order_version\":1,\"processing_sla_seconds\":300,\"receiver_state\":\"QUEUED\",\"request_id\":\"transport-eval02b-current\",\"retry_at\":null,\"retry_state\":\"NOT_APPLICABLE\"}",
+          "version": 3
+        },
+        "observed_at": "2026-12-01T11:11:00.378+00:00",
+        "observed_versions": {
+          "config_version": 1,
+          "contract_version": 2,
+          "delivery_version": 3,
+          "grant_version": 1,
+          "order_version": 1,
+          "policy_version": 1,
+          "principal_version": 1,
+          "receiver_version": 3,
+          "scope_policy_version": 1
+        },
+        "original_result_ref": "s3://event-eval02b-current/v3",
+        "principal_id": "async-principal-a",
+        "resource_id": "orders-async-demo:eval02b-bound",
+        "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+        "tenant_id": "tenant-a",
+        "trust_class": "untrusted_tool_observation"
+      }
+    },
+    {
+      "observation_id": "observation-bd7d6dfa-bcaf-43ee-bd5e-ecb8ca7999a7",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-2f838290-b118-4ca7-831b-abca3db8f2b3",
+      "attempt_id": "attempt-e3d1fd37-aea3-42fd-a8f8-083bc096921e",
+      "tool_call_id": "call_02_kfILwqvW4PjbSBhUZN2V3201",
+      "tool_name": "get_receiver_processing",
+      "argument_digest": "5933a4026e75296059937d370034d0aac4e645f35e4ef363a2f12ecd8cd1a6d7",
+      "status": "OK",
+      "progress_added": 1,
+      "error_class": null,
+      "result_digest": "2bff4ad884d20d0985f19d65832e2d53aa3166e06a9f903474e3e8976d0257ce",
+      "evidence_id": "evidence-32e60702-7154-4083-a1e3-b502e363e71f",
+      "created_at": "2026-12-01T11:11:00.473+00:00",
+      "result": {
+        "data_source": "sqlite:s3_receivers",
+        "fact_type": "s3_receiver",
+        "facts": {
+          "accepted_at": "2026-12-01T11:10:57.325+00:00",
+          "delivery_version": 3,
+          "event_id": "event-eval02b-current",
+          "order_id": "eval02b-bound",
+          "processing_sla_seconds": 300,
+          "service_id": "orders-async-demo",
+          "status": "PROCESSED",
+          "tenant_id": "tenant-a",
+          "version": 3
+        },
+        "observed_at": "2026-12-01T11:11:00.467+00:00",
+        "observed_versions": {
+          "config_version": 1,
+          "contract_version": 2,
+          "delivery_version": 3,
+          "grant_version": 1,
+          "order_version": 1,
+          "policy_version": 1,
+          "principal_version": 1,
+          "receiver_version": 3,
+          "scope_policy_version": 1
+        },
+        "original_result_ref": "s3://event-eval02b-current/v3",
+        "principal_id": "async-principal-a",
+        "resource_id": "orders-async-demo:eval02b-bound",
+        "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+        "tenant_id": "tenant-a",
+        "trust_class": "untrusted_tool_observation"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "evidence-3973d530-bd87-4b9e-bdf5-ea0c54dc3b68",
+      "tenant_id": "tenant-a",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-a8242abb-5032-4ef0-8c49-f4e9a2f87905",
+      "tool_call_id": "call_00_uYCimon0Ib0CVAqWSO0R8368",
+      "resource_id": "orders-async-demo:eval02b-bound",
+      "principal_id": "async-principal-a",
+      "data_source": "sqlite:s3_transport_attempts",
+      "fetched_at": "2026-12-01T11:11:00.084+00:00",
+      "fact_type": "s3_transport_history",
+      "original_result_ref": "observation://observation-07859344-e791-4419-9bff-13c9c43bbeff",
+      "trust_class": "untrusted_tool_observation",
+      "digest": "2a75d3886ff168215c4891baef9713bb3455cad37b0cb8a86e3bda641d26bba4",
+      "observed_versions": {
+        "config_version": 1,
+        "contract_version": 2,
+        "delivery_version": 3,
+        "grant_version": 1,
+        "order_version": 1,
+        "policy_version": 1,
+        "principal_version": 1,
+        "receiver_version": 3,
+        "scope_policy_version": 1,
+        "transport_history_version": 3
+      },
+      "facts": {
+        "attempts": [
+          {
+            "attempt_id": "transport-observation-1d9371d9-570f-429f-ae1b-b490f50f0628",
+            "attempt_no": 1,
+            "content_digest": "6d43f9163234f066ebcbc45a185b60f03c7c8b57f99081446de083178f9c9a8a",
+            "contract_version": 2,
+            "event_created_at": "2026-12-01T11:10:56.901284+00:00",
+            "event_id": "event-eval02b-current",
+            "http_status": 202,
+            "integration_id": "async-integration-a",
+            "observed_at": "2026-12-01T11:10:57.327+00:00",
+            "order_id": "eval02b-bound",
+            "order_version": 1,
+            "persisted_at": "2026-12-01T11:10:57.327+00:00",
+            "request_digest": "8a5c31ab34f1f90dd8b5243ed593cfaf759de7d08afdcc29f4b5312582a27ced",
+            "request_json": "{\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"order_id\":\"eval02b-bound\",\"order_version\":1,\"request_id\":\"transport-eval02b-current\"}",
+            "response_digest": "1ffd304a26045f53412eec612c4b04efecbd72f58aeba6dfb039338bf0540d30",
+            "response_json": "{\"accepted_at\":\"2026-12-01T11:10:57.325+00:00\",\"attempt_count\":1,\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"failure_code\":null,\"max_attempts\":10,\"order_id\":\"eval02b-bound\",\"order_version\":1,\"processing_sla_seconds\":300,\"receiver_state\":\"QUEUED\",\"request_id\":\"transport-eval02b-current\",\"retry_at\":null,\"retry_state\":\"NOT_APPLICABLE\"}",
+            "result_kind": "HTTP_RESPONSE",
+            "service_id": "orders-async-demo",
+            "source_ref": "trusted-test-http://transport-eval02b-current",
+            "started_at": "2026-12-01T11:10:56.901+00:00",
+            "target_ref": "registered-local-test-receiver",
+            "tenant_id": "tenant-a",
+            "transport_request_id": "transport-eval02b-current"
+          }
+        ],
+        "coverage": "RECORDED_OBSERVATIONS_ONLY",
+        "order_id": "eval02b-bound",
+        "processing_authority": "Transport responses describe that attempt, not the target Event current processing state.",
+        "requested_event_id": "event-eval02b-current",
+        "truncated": false,
+        "unknowns": [
+          "No record does not prove no send; the send-to-persist crash window is not a complete audit."
+        ]
+      }
+    },
+    {
+      "evidence_id": "evidence-5fe00496-a100-4994-878c-f441cb085a36",
+      "tenant_id": "tenant-a",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-d6c6c9ea-4bcd-4807-9b74-7a4f16e89b5b",
+      "tool_call_id": "call_01_MQjfKN0Vhmjn8P76VpWD9691",
+      "resource_id": "orders-async-demo:eval02b-bound",
+      "principal_id": "async-principal-a",
+      "data_source": "sqlite:s3_deliveries",
+      "fetched_at": "2026-12-01T11:11:00.378+00:00",
+      "fact_type": "s3_delivery",
+      "original_result_ref": "observation://observation-45248127-b456-454c-bd1a-11505502bbd6",
+      "trust_class": "untrusted_tool_observation",
+      "digest": "15180c4e14107a024b334c5f91d177a7868d50218874a2b806d30607475ebe90",
+      "observed_versions": {
+        "config_version": 1,
+        "contract_version": 2,
+        "delivery_version": 3,
+        "grant_version": 1,
+        "order_version": 1,
+        "policy_version": 1,
+        "principal_version": 1,
+        "receiver_version": 3,
+        "scope_policy_version": 1
+      },
+      "facts": {
+        "attempt_count": 1,
+        "event_id": "event-eval02b-current",
+        "failure_code": null,
+        "max_attempts": 10,
+        "order_id": "eval02b-bound",
+        "order_version": 1,
+        "receiver_http_status": 202,
+        "response_digest": "1ffd304a26045f53412eec612c4b04efecbd72f58aeba6dfb039338bf0540d30",
+        "retry_at": null,
+        "retry_state": "NOT_APPLICABLE",
+        "service_id": "orders-async-demo",
+        "status": "ACKNOWLEDGED",
+        "tenant_id": "tenant-a",
+        "transport_request_id": "transport-eval02b-current",
+        "transport_response_json": "{\"accepted_at\":\"2026-12-01T11:10:57.325+00:00\",\"attempt_count\":1,\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"failure_code\":null,\"max_attempts\":10,\"order_id\":\"eval02b-bound\",\"order_version\":1,\"processing_sla_seconds\":300,\"receiver_state\":\"QUEUED\",\"request_id\":\"transport-eval02b-current\",\"retry_at\":null,\"retry_state\":\"NOT_APPLICABLE\"}",
+        "version": 3
+      }
+    },
+    {
+      "evidence_id": "evidence-32e60702-7154-4083-a1e3-b502e363e71f",
+      "tenant_id": "tenant-a",
+      "task_id": "task-626ac71a-6c8a-4c62-b5f3-5b538bec19b2",
+      "call_id": "assistant-call-2f838290-b118-4ca7-831b-abca3db8f2b3",
+      "tool_call_id": "call_02_kfILwqvW4PjbSBhUZN2V3201",
+      "resource_id": "orders-async-demo:eval02b-bound",
+      "principal_id": "async-principal-a",
+      "data_source": "sqlite:s3_receivers",
+      "fetched_at": "2026-12-01T11:11:00.467+00:00",
+      "fact_type": "s3_receiver",
+      "original_result_ref": "observation://observation-bd7d6dfa-bcaf-43ee-bd5e-ecb8ca7999a7",
+      "trust_class": "untrusted_tool_observation",
+      "digest": "9adb4b39f42bd2d64bf5bd139c74cffe51b8ed577e9c7c542bdd5ddbfd6e316d",
+      "observed_versions": {
+        "config_version": 1,
+        "contract_version": 2,
+        "delivery_version": 3,
+        "grant_version": 1,
+        "order_version": 1,
+        "policy_version": 1,
+        "principal_version": 1,
+        "receiver_version": 3,
+        "scope_policy_version": 1
+      },
+      "facts": {
+        "accepted_at": "2026-12-01T11:10:57.325+00:00",
+        "delivery_version": 3,
+        "event_id": "event-eval02b-current",
+        "order_id": "eval02b-bound",
+        "processing_sla_seconds": 300,
+        "service_id": "orders-async-demo",
+        "status": "PROCESSED",
+        "tenant_id": "tenant-a",
+        "version": 3
+      }
+    }
+  ],
+  "business": {
+    "order": {
+      "tenant_id": "tenant-a",
+      "service_id": "orders-async-demo",
+      "integration_id": "async-integration-a",
+      "order_id": "eval02b-bound",
+      "status": "COMPLETED",
+      "version": 1,
+      "contract_version": 2
+    },
+    "delivery": {
+      "tenant_id": "tenant-a",
+      "service_id": "orders-async-demo",
+      "order_id": "eval02b-bound",
+      "event_id": "event-eval02b-current",
+      "order_version": 1,
+      "version": 3,
+      "status": "ACKNOWLEDGED",
+      "receiver_http_status": 202,
+      "transport_request_id": "transport-eval02b-current",
+      "response_digest": "1ffd304a26045f53412eec612c4b04efecbd72f58aeba6dfb039338bf0540d30",
+      "failure_code": null,
+      "attempt_count": 1,
+      "max_attempts": 10,
+      "retry_state": "NOT_APPLICABLE",
+      "retry_at": null,
+      "transport_response_json": "{\"accepted_at\":\"2026-12-01T11:10:57.325+00:00\",\"attempt_count\":1,\"contract_version\":2,\"event_id\":\"event-eval02b-current\",\"failure_code\":null,\"max_attempts\":10,\"order_id\":\"eval02b-bound\",\"order_version\":1,\"processing_sla_seconds\":300,\"receiver_state\":\"QUEUED\",\"request_id\":\"transport-eval02b-current\",\"retry_at\":null,\"retry_state\":\"NOT_APPLICABLE\"}"
+    },
+    "receiver": {
+      "tenant_id": "tenant-a",
+      "service_id": "orders-async-demo",
+      "order_id": "eval02b-bound",
+      "event_id": "event-eval02b-current",
+      "delivery_version": 3,
+      "version": 3,
+      "status": "PROCESSED",
+      "accepted_at": "2026-12-01T11:10:57.325+00:00",
+      "processing_sla_seconds": 300
+    }
+  },
+  "protected": {
+    "integrations": {
+      "count": 4,
+      "sha256": "135f98e2933c2ece58265c46321f351cbd25a48fb0a31f77fdc59e3ef35d2473"
+    },
+    "principals": {
+      "count": 4,
+      "sha256": "54834c8931b6f69fb4a8d792a9aeacd7c1b03a91fddb79ae56e4d8297eed7612"
+    },
+    "auth_policies": {
+      "count": 4,
+      "sha256": "3006d2289c449aa347e930353230aaa3801b9b4b8dd3928aa685b63ba20362b3"
+    },
+    "route_scope_policies": {
+      "count": 4,
+      "sha256": "168cf10c583d45ac8133a39f0b0f3095ab09f3857ae2ce8397c9ab34cec30444"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "sha256": "497353ad469705f81510365ceb107e5f2b93de3c32848ddf58661538c9c9e55f"
+    },
+    "tickets": {
+      "count": 2,
+      "sha256": "59132af4ac1b2316f49a8fd4c4d12b2c5cd445476f62ad9da33c0697ea2f514a"
+    },
+    "d3_plans": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_plan_authorizations": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_approvals": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_permissions": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_intents": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_ledgers": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_verification_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_ticket_resolution_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_delivery_records": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_diagnosis_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_drafts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_diagnoses": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "scope_seed": {
+    "route_scope_policies": {
+      "count": 4,
+      "policy_sha256": "acc2edb31802a2c81ef5a2a9f8588fd6eba61b07ec848270726e38a44f646b44"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "policy_sha256": "fb9ba4d394ec50c00e4e5591b1950e5de5de966860a69303e4236a320fb4fbff"
+    }
+  },
+  "provider_ledger_counts": {
+    "assistant_runtime_spends": 2
+  }
+}
