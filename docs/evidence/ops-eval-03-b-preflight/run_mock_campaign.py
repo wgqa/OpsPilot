@@ -131,6 +131,7 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
     initial = None
     terminal = None
     stop = None
+    provider_unsettled = False
 
     def factory(*, runtime_grant_binding):
         nonlocal adapter
@@ -227,7 +228,7 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
         with TestClient(app(True)) as client:
             headers = _login(client)
             terminal = wait_terminal(client, attempt["run_id"])
-            visible = client.get(f"/api/sessions/{session}/messages", headers=headers)
+            visible = client.get(f"/api/sessions/{attempt['session_id']}/messages", headers=headers)
             visible.raise_for_status()
             save(trial / "assistant_api.json", {"terminal": terminal, "visible_messages": visible.json()})
         attempt["status"] = "EXECUTED"
@@ -251,10 +252,11 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
             save(trial / "s3_final.json", projections(db))
             book = ledger(db)
             save(trial / "ledger.json", scrub(book, KEY))
-            if any(row["status"] != "DELIVERED" for row in book["spends"]):
+            provider_unsettled = any(row["status"] != "DELIVERED" for row in book["spends"])
+            if provider_unsettled:
                 stop = stop or "TRIAL_PROVIDER_UNSETTLED"
         attempt.update(stop_reason=scrub(stop, KEY), model_requests=len(adapter.seen) if adapter else 0,
-                       elapsed_ms=round((perf_counter() - started) * 1000))
+                       elapsed_ms=round((perf_counter() - started) * 1000), provider_unsettled=provider_unsettled)
         save(trial / "attempt.json", attempt)
     return attempt
 
@@ -311,7 +313,7 @@ def main():
         attempt = exercise(trial, case, dataset["fixtures"][case["fixture"]], system, manifest, campaign,
                            resume=bool(args.resume_c))
         print(case["id"], attempt["status"], attempt["model_requests"], attempt["stop_reason"] or "", flush=True)
-        if attempt["stop_reason"] and attempt["model_requests"]:
+        if attempt["provider_unsettled"] or (attempt["stop_reason"] and attempt["model_requests"]):
             break
     save(out / "campaign_outcome.json", campaign)
 

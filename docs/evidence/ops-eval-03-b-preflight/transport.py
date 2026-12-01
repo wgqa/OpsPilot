@@ -99,8 +99,10 @@ def check_origins(calls, run, user, system, binding, snapshot, outside_event):
 
 
 class CandidateTransport(LiveTransport):
-    def __init__(self, *args, case, selected_project, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, case, selected_project, mock):
+        if mock is None:
+            raise TypeError("Preflight requires an offline MockTransport")
+        super().__init__(*args, mock=mock)
         self.case = case
         self.selected_project = selected_project
 

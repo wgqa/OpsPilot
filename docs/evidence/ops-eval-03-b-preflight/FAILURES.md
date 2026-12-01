@@ -1,0 +1,6 @@
+# 本轮保留的失败
+
+1. **A 完整预演 BLOCKED。** 前两次实际 SDK 请求经 Grant 到达 MockTransport，拿到合法 Scope 下的文档发现和比较。第三次正式 Ledger 先进入 SEND_GRANTED。旧评测 Guard 将工具参数 JSON 字符串的键顺序视作含义改变，抛出 `PROVIDER_WIRE_CONTRACT_MISMATCH`，MockTransport 未收到第三次发送，Runtime 记录模拟结算 UNKNOWN。根据已归档 Mock 响应的工具参数原顺序重新构造第三次请求，原始字节的 SHA-256 与该账本完全一致。新版只对工具参数对象做比较规范化，Raw SHA、ID、Schema、参数取值、类型仍核对。定向测试覆盖合法换序、篡改值、重复键和 Tool ID 改变。A 已执行一次，没有重跑。重放检查不能补出第三次 SDK/MCP 和持久终答。 [原始 Attempt](raw/campaign-01/A-PROTOCOL/attempt.json) · [账本](raw/campaign-01/A-PROTOCOL/ledger.json)
+2. **C 首次在调用前误拦。** 比对器先为无关默认订单的随机 Event ID 报 `PAIRED_INITIAL_STATE_MISMATCH`。保留该记录。修正比较时只归一化那些非绑定种子记录的随机 Event ID，并核对每条种子自身 Delivery/Receiver 对应关系。绑定订单的两条 Event ID 和关键事实逐项相等。相同 C Run 在 QUEUED、无 Call、无 Grant 绑定和无账本预留时继续，未再次受理。 [原始拦截](raw/campaign-02/C-HISTORY-EVENT/prior_guard_stop/attempt.json)
+3. **C 终态采集异常。** C 的正式 Worker、Mock、MCP、Ledger 和持久回答已执行完，采集器访问未初始化的局部变量后未写 API 记录。保留该 Attempt 和异常日志。通过同一个原始数据库、关闭 Worker 的正式 API 完成回读，调用和账本快照完全一致，新增模型请求 0。修复后续采集的 Session 来源。 [采集失败](raw/campaign-02/C-HISTORY-EVENT/exception.log) · [回读记录](logs/readback.log)
+4. **范围与未核验。** 无真实模型与供应商账单，应用模拟费用单列。未运行 D/F、留出集、浏览器与消融。AR-04B 保持 HOLD / UNVERIFIED。公开价格在下一次授权前需刷新。本轮对 B/C/E 的 READY 仅是提交主 Agent 复核的技术证据，付费授权额度为 USD 0。
