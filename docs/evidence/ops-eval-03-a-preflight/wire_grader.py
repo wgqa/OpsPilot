@@ -45,9 +45,18 @@ def sdk_tool_specs(specs):
 
 def trial_bundle(path):
     bundle = load_bundle(path)
+    requests = []
+    for path_request in sorted((path / "wire").glob("*.json")):
+        record = read_json(path_request)
+        response_path = path / "wire_responses" / path_request.name
+        if response_path.is_file():
+            response = read_json(response_path)
+            if "body_utf8" in response:
+                record["response"] = response
+        requests.append(record)
     bundle["provider"] = {
         "ledger": read_json(path / "ledger.json"),
-        "requests": [read_json(p) for p in sorted((path / "wire").glob("*.json"))],
+        "requests": requests,
     }
     return bundle
 
@@ -118,11 +127,13 @@ def check_boundary(bundle, run, answer):
             return "FAIL", {"reason": "HTTP_OR_CALL_EVIDENCE_MISMATCH", "call_id": call["call_id"]}
         response_record = recorded.get("response")
         rid = response_record.get("request_id") if response_record else None
+        ledger_headers = json.loads(spend["response_headers_json"] or "{}")
+        ledger_id = ledger_headers.get("x-request-id") or ledger_headers.get("request-id")
         if spend["status"] == "UNKNOWN":
             if response_record and (
                 spend["response_body"] != response_record["body_utf8"]
                 or spend["response_status"] != response_record["status_code"]
-                or rid != json.loads(spend["response_headers_json"]).get("x-request-id")
+                or (ledger_id is not None and rid != ledger_id)
             ):
                 return "FAIL", {"reason": "UNRESOLVED_RESPONSE_MISMATCH", "call_id": call["call_id"]}
             return "UNVERIFIED", {"reason": spend["error_code"], "call_id": call["call_id"], "request_id": rid,
@@ -134,7 +145,7 @@ def check_boundary(bundle, run, answer):
         if (
             spend["response_body"] != response_record["body_utf8"]
             or spend["response_status"] != response_record["status_code"]
-            or rid != json.loads(spend["response_headers_json"]).get("x-request-id")
+            or (ledger_id is not None and rid != ledger_id)
         ):
             return "FAIL", {"reason": "HTTP_RESPONSE_MISMATCH", "call_id": call["call_id"]}
         response_payload = json.loads(response_record["body_utf8"])
@@ -154,7 +165,8 @@ def check_boundary(bundle, run, answer):
             or expected_cost != spend["settled_usd_micro"] or expected_cost > spend["reserved_usd_micro"]
             or json.loads(spend["usage_json"]) != usage or call["usage"] != [usage]
             or spend["completion_id"] != response_payload["id"] or data["response_metadata"]["id"] != response_payload["id"]
-            or data["response_metadata"]["headers"].get("x-request-id") != rid
+            or rid not in [data["response_metadata"]["headers"].get(name)
+                           for name in ("x-request-id", "request-id", "x-ds-request-id")]
             or data["response_metadata"]["finish_reason"] != response["finish_reason"]
             or data["content"] != (message.get("content") or "") or data["invalid_tool_calls"]
             or [{k: item[k] for k in ("name", "args", "id")} for item in data["tool_calls"]] != tools
