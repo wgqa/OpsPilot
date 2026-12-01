@@ -5,8 +5,16 @@ import json
 from evidence import digest, read_json
 
 
-def normalized_s3(raw):
+def normalized_s3(raw, bound_order):
     value = deepcopy(raw)
+    deliveries = {(row["tenant_id"], row["service_id"], row["order_id"]): row["event_id"]
+                  for row in value["s3_deliveries"]}
+    for row in value["s3_receivers"]:
+        key = (row["tenant_id"], row["service_id"], row["order_id"])
+        if row["order_id"] != bound_order:
+            if row["event_id"] != deliveries[key]:
+                raise ValueError("PAIR_RESET_EVENT_CORRELATION")
+            row["event_id"] = "independent-reset-event"
     for row in value["s3_deliveries"]:
         encoded = row.pop("transport_response_json")
         signed = row.pop("response_digest")
@@ -16,6 +24,8 @@ def normalized_s3(raw):
         if response:
             response.pop("accepted_at", None)
         row["transport_response"] = response
+        if row["order_id"] != bound_order:
+            row["event_id"] = "independent-reset-event"
     for row in value["s3_receivers"]:
         row.pop("accepted_at")
     for row in value["s3_transport_attempts"]:
@@ -37,9 +47,10 @@ def normalized_s3(raw):
 
 def pair_equal(first, second):
     a, b = (read_json(trial / "queued.json") for trial in (first, second))
-    before = [normalized_s3(read_json(trial / "s3_initial.json")) for trial in (first, second)]
     a_bind, = a["bindings"]
     b_bind, = b["bindings"]
+    before = [normalized_s3(read_json(trial / "s3_initial.json"), bind["order_id"])
+              for trial, bind in ((first, a_bind), (second, b_bind))]
     omitted = {"session_id", "task_id"}
     kept = ("policy_version", "deadline_ms", "model_limit", "mcp_limit", "aux_provider_limit")
     identities_differ = a_bind["session_id"] != b_bind["session_id"] and a_bind["task_id"] != b_bind["task_id"]

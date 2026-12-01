@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)] [string] $PythonExe,
     [Parameter(Mandatory)] [string] $OutputDir,
-    [string] $RemainingFrom
+    [string] $RemainingFrom,
+    [string] $ResumeC
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../../')).Path
@@ -23,6 +24,7 @@ $env:OPSPILOT_LEGACY_PROVIDER_ENABLED = '0'
 $env:OPSPILOT_ASSISTANT_RUNTIME_ENABLED = '0'
 $runArgs = @('--out', $OutputDir)
 if ($RemainingFrom) { $runArgs += @('--remaining-from', $RemainingFrom) }
+if ($ResumeC) { $runArgs += @('--resume-c', $ResumeC) }
 & $PythonExe (Join-Path $PSScriptRoot 'run_mock_campaign.py') @runArgs
 $rc = $LASTEXITCODE
 if (Test-Path -LiteralPath $env:OPSPILOT_AUDIT_DENIED_LOG) {

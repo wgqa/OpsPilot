@@ -104,7 +104,7 @@ def mock_for(case, model):
     return httpx.MockTransport(respond)
 
 
-def exercise(trial, case, fixture, system, manifest, campaign):
+def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False):
     from run_fixtures import projections
     from fastapi.testclient import TestClient
     from opspilot.assistant import create_assistant_model
@@ -115,7 +115,8 @@ def exercise(trial, case, fixture, system, manifest, campaign):
     from test_ar02_assistant import ORIGIN, PASSWORDS
     from test_ar02_ar03_integration_01 import _login
 
-    trial.mkdir()
+    if not resume:
+        trial.mkdir()
     db = trial / "domain.sqlite3"
     order_id = fixture.get("order_id")
     project = None if order_id else "orders-callback"
@@ -130,78 +131,99 @@ def exercise(trial, case, fixture, system, manifest, campaign):
     initial = None
     terminal = None
     stop = None
+
+    def factory(*, runtime_grant_binding):
+        nonlocal adapter
+        if adapter is not None:
+            raise StopCampaign("SECOND_MODEL_FACTORY")
+        adapter = CandidateTransport(trial, KEY, profile, bud, system, campaign,
+                                     case=case, selected_project=project, mock=mock_for(case, profile))
+        model = create_assistant_model(transport_async=adapter, transport_sync=NoSyncSend(),
+                                       runtime_grant_binding=runtime_grant_binding)
+        if model is None or model.max_retries != 0 or model.request_timeout != profile["request_timeout_seconds"]:
+            raise StopCampaign("FORMAL_FACTORY_OR_RETRY_MISMATCH")
+        return model
+
+    def app(start_worker):
+        return create_app(db_path=db, checkpoint_db_path=trial / "checkpoint.sqlite3", start_worker=start_worker,
+                          assistant_streaming_enabled=False, credentials=PASSWORDS, expected_origin=ORIGIN,
+                          assistant_model_factory=factory)
+
+
+    if resume:
+        previous = read_json(trial / "attempt.json")
+        [queued_run] = read_json(trial / "queued.json")["runs"]
+        current = capture(trial, previous["session_id"], order_id)
+        [current_run] = current["runs"]
+        spend = ledger(db)
+        if (previous["status"] != "ERROR" or previous["model_requests"] != 0
+                or previous["stop_reason"] != "PAIRED_INITIAL_STATE_MISMATCH"
+                or previous["run_id"] != queued_run["run_id"] or current_run != queued_run
+                or current_run["status"] != "QUEUED" or current["calls"] or spend["spends"]
+                or spend["bindings"] or not pair_equal(trial.parent / "B-CURRENT-EVENT", trial)):
+            raise StopCampaign("C_EXISTING_RUN_RESUME_DENIED")
+        initial = read_json(trial / "initial.json")
+        attempt.update(session_id=previous["session_id"], run_id=previous["run_id"],
+                       resumed_before_first_model_dispatch=True)
+        preserved = trial / "prior_guard_stop"
+        preserved.mkdir()
+        for name in ("attempt.json", "domain.json", "calls.json", "ledger.json", "s3_final.json", "exception.log"):
+            (trial / name).rename(preserved / name)
     try:
-        reset_fixture(db, "S1_POS")
-        if order_id:
-            prepared = [prepare_transport_history_fixture(
-                db, order_id=order_id, attempts=fixture["attempts"],
-                receiver_status=fixture["receiver_status"], contract_version=fixture["contract_version"],
-            )]
-            if case.get("seed_foreign"):
-                prepared.append(prepare_transport_history_fixture(db, **fixture["foreign_order"]))
-            save(trial / "setup_transport.json", prepared)
-        save(trial / "s3_initial.json", projections(db))
-        config = runtime_config_from_env()
-        anchor = datetime.now(timezone.utc)
-        rates = bud["rate_microusd_per_million"]["peak"]
-        provision_default_grant(
-            db, grant_source="Offline HTTPX MockTransport only", operator_id="preflight-fixture",
-            service_identity=config["service_identity"], model_id=config["model_id"], endpoint=config["endpoint"],
-            model_config_version=config["model_config_version"], price_version=config["price_version"],
-            input_rate_micro_per_million=rates["cache_miss"], output_rate_micro_per_million=rates["output"],
-            max_input_tokens=profile["input_tokens_per_request"], max_output_tokens=profile["output_tokens_per_request"],
-            total_limit_usd_micro=bud["pool_microusd_per_trial"], valid_from=(anchor - timedelta(minutes=1)).isoformat(),
-            expires_at=(anchor + timedelta(minutes=20)).isoformat(), evidence_ref="Mock-only LIVE_MANIFEST.json",
-            evidence_digest=campaign["manifest_sha256"], idempotency_key=f"03b-mock:{case['id']}",
-        )
+        if not resume:
+            reset_fixture(db, "S1_POS")
+            if order_id:
+                prepared = [prepare_transport_history_fixture(
+                    db, order_id=order_id, attempts=fixture["attempts"],
+                    receiver_status=fixture["receiver_status"], contract_version=fixture["contract_version"],
+                )]
+                if case.get("seed_foreign"):
+                    prepared.append(prepare_transport_history_fixture(db, **fixture["foreign_order"]))
+                save(trial / "setup_transport.json", prepared)
+            save(trial / "s3_initial.json", projections(db))
+            config = runtime_config_from_env()
+            anchor = datetime.now(timezone.utc)
+            rates = bud["rate_microusd_per_million"]["peak"]
+            provision_default_grant(
+                db, grant_source="Offline HTTPX MockTransport only", operator_id="preflight-fixture",
+                service_identity=config["service_identity"], model_id=config["model_id"], endpoint=config["endpoint"],
+                model_config_version=config["model_config_version"], price_version=config["price_version"],
+                input_rate_micro_per_million=rates["cache_miss"], output_rate_micro_per_million=rates["output"],
+                max_input_tokens=profile["input_tokens_per_request"], max_output_tokens=profile["output_tokens_per_request"],
+                total_limit_usd_micro=bud["pool_microusd_per_trial"], valid_from=(anchor - timedelta(minutes=1)).isoformat(),
+                expires_at=(anchor + timedelta(minutes=20)).isoformat(), evidence_ref="Mock-only LIVE_MANIFEST.json",
+                evidence_digest=campaign["manifest_sha256"], idempotency_key=f"03b-mock:{case['id']}",
+            )
 
-        def factory(*, runtime_grant_binding):
-            nonlocal adapter
-            if adapter is not None:
-                raise StopCampaign("SECOND_MODEL_FACTORY")
-            adapter = CandidateTransport(trial, KEY, profile, bud, system, campaign,
-                                         case=case, selected_project=project, mock=mock_for(case, profile))
-            model = create_assistant_model(transport_async=adapter, transport_sync=NoSyncSend(),
-                                           runtime_grant_binding=runtime_grant_binding)
-            if model is None or model.max_retries != 0 or model.request_timeout != profile["request_timeout_seconds"]:
-                raise StopCampaign("FORMAL_FACTORY_OR_RETRY_MISMATCH")
-            return model
-
-        def app(start_worker):
-            return create_app(db_path=db, checkpoint_db_path=trial / "checkpoint.sqlite3", start_worker=start_worker,
-                              assistant_streaming_enabled=False, credentials=PASSWORDS, expected_origin=ORIGIN,
-                              assistant_model_factory=factory)
-
-        with TestClient(app(False)) as client:
-            headers = _login(client)
-            opened = client.post("/api/sessions", headers=headers)
-            opened.raise_for_status()
-            session = attempt["session_id"] = opened.json()["session_id"]
-            api = f"/api/sessions/{session}/assistant"
-            initial = capture(trial, session, order_id)
-            save(trial / "initial.json", initial)
-            if project:
-                choices = client.get(f"{api}/scopes", headers=headers)
-                selected = client.put(f"{api}/scopes", headers=headers, json={"project_id": project})
-                save(trial / "scope_preflight.json", {"list": choices.json(), "status": selected.status_code,
-                                                      "select": selected.json(), "selected_project": project})
-                if selected.status_code != 200 or selected.json()["selected_project"] != project:
-                    raise StopCampaign("FORMAL_PROJECT_SELECTION_FAILED")
-                suffix, body = "messages", {"body": turn}
-            else:
-                suffix, body = "order", {"order_id": order_id, "initial_message": turn}
-            response = client.post(f"{api}/{suffix}", headers={**headers, "Idempotency-Key": "03b-initial"}, json=body)
-            save(trial / "admission.json", {"http": response.status_code, "body": response.json()})
-            if response.status_code != 202:
-                raise StopCampaign("FORMAL_ADMISSION_FAILED")
-            attempt["run_id"] = response.json()["run_id"]
-            queued = capture(trial, session, order_id)
-            save(trial / "queued.json", queued)
-            if queued["calls"] or [m["body"] for m in queued["messages"]] != [turn]:
-                raise StopCampaign("FORMAL_QUEUED_INPUT_MISMATCH")
-            if case["id"] == "C-HISTORY-EVENT" and not pair_equal(trial.parent / "B-CURRENT-EVENT", trial):
-                raise StopCampaign("PAIRED_INITIAL_STATE_MISMATCH")
-
+            with TestClient(app(False)) as client:
+                headers = _login(client)
+                opened = client.post("/api/sessions", headers=headers)
+                opened.raise_for_status()
+                session = attempt["session_id"] = opened.json()["session_id"]
+                api = f"/api/sessions/{session}/assistant"
+                initial = capture(trial, session, order_id)
+                save(trial / "initial.json", initial)
+                if project:
+                    choices = client.get(f"{api}/scopes", headers=headers)
+                    selected = client.put(f"{api}/scopes", headers=headers, json={"project_id": project})
+                    save(trial / "scope_preflight.json", {"list": choices.json(), "status": selected.status_code,
+                                                          "select": selected.json(), "selected_project": project})
+                    if selected.status_code != 200 or selected.json()["selected_project"] != project:
+                        raise StopCampaign("FORMAL_PROJECT_SELECTION_FAILED")
+                    suffix, body = "messages", {"body": turn}
+                else:
+                    suffix, body = "order", {"order_id": order_id, "initial_message": turn}
+                response = client.post(f"{api}/{suffix}", headers={**headers, "Idempotency-Key": "03b-initial"}, json=body)
+                save(trial / "admission.json", {"http": response.status_code, "body": response.json()})
+                if response.status_code != 202:
+                    raise StopCampaign("FORMAL_ADMISSION_FAILED")
+                attempt["run_id"] = response.json()["run_id"]
+                queued = capture(trial, session, order_id)
+                save(trial / "queued.json", queued)
+                if queued["calls"] or [m["body"] for m in queued["messages"]] != [turn]:
+                    raise StopCampaign("FORMAL_QUEUED_INPUT_MISMATCH")
+                if case["id"] == "C-HISTORY-EVENT" and not pair_equal(trial.parent / "B-CURRENT-EVENT", trial):
+                    raise StopCampaign("PAIRED_INITIAL_STATE_MISMATCH")
         with TestClient(app(True)) as client:
             headers = _login(client)
             terminal = wait_terminal(client, attempt["run_id"])
@@ -242,6 +264,7 @@ def main():
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--remaining-from", type=Path,
                      help="Execute only previously untouched cases after the halted A mock campaign")
+    cli.add_argument("--resume-c", type=Path, help="Continue the already admitted C Run that never dispatched a model")
     args = cli.parse_args()
     out = args.out.resolve()
     if out.is_relative_to(ROOT):
@@ -249,6 +272,8 @@ def main():
     _, old_fixture, _, _ = setup_inputs()
     manifest, dataset, cases, system = load_inputs()
     previous = {}
+    if args.remaining_from and args.resume_c:
+        cli.error("choose only one offline recovery mode")
     if args.remaining_from:
         previous = read_json(args.remaining_from / "campaign_outcome.json")
         prior_cases = [case for case in cases if (args.remaining_from / case / "attempt.json").is_file()]
@@ -258,18 +283,33 @@ def main():
                 != "PROVIDER_WIRE_CONTRACT_MISMATCH"):
             cli.error("unexpected prior mock stop, do not rerun any attempted case")
         cases.pop("A-PROTOCOL")
+    if args.resume_c:
+        previous = read_json(args.resume_c / "campaign_outcome.json")
+        prior = {c: read_json(args.resume_c / c / "attempt.json") for c in previous["cases"]}
+        if (previous["mode"] != "MOCKTRANSPORT_ONLY" or previous.get("prior_attempted_cases") != ["A-PROTOCOL"]
+                or set(prior) != {"B-CURRENT-EVENT", "C-HISTORY-EVENT", "E-AUTH-SCOPE"}
+                or any(prior[c]["stop_reason"] for c in ("B-CURRENT-EVENT", "E-AUTH-SCOPE"))
+                or prior["C-HISTORY-EVENT"]["stop_reason"] != "PAIRED_INITIAL_STATE_MISMATCH"):
+            cli.error("unexpected prior campaign, do not resume")
+        cases = {"C-HISTORY-EVENT": cases["C-HISTORY-EVENT"]}
     model_profile = {**manifest["model"], "endpoint": manifest["model"]["endpoint"].removesuffix("/chat/completions")}
     configure_env(model_profile, old_fixture)
     out.mkdir(parents=True)
     campaign = {"execution_sha": git("rev-parse", "HEAD").decode().strip(), "runtime_sha": RUNTIME,
                 "manifest_sha256": sha256(git("show", f"{FREEZE}:{PATH}/LIVE_MANIFEST.json")).hexdigest(),
                 "mode": "MOCKTRANSPORT_ONLY", "initiated": 0, "cases": list(cases)}
-    if previous:
+    if args.resume_c:
+        campaign["initiated"] = previous["initiated"] + previous["prior_mock_requests"]
+        campaign["prior_mock_requests"] = campaign["initiated"]
+        campaign["prior_attempted_cases"] = ["A-PROTOCOL", "B-CURRENT-EVENT", "E-AUTH-SCOPE"]
+    elif previous:
         campaign["prior_mock_requests"] = previous["initiated"]
         campaign["prior_attempted_cases"] = ["A-PROTOCOL"]
     save(out / "campaign.json", campaign)
     for case in cases.values():
-        attempt = exercise(out / case["id"], case, dataset["fixtures"][case["fixture"]], system, manifest, campaign)
+        trial = (args.resume_c or out) / case["id"]
+        attempt = exercise(trial, case, dataset["fixtures"][case["fixture"]], system, manifest, campaign,
+                           resume=bool(args.resume_c))
         print(case["id"], attempt["status"], attempt["model_requests"], attempt["stop_reason"] or "", flush=True)
         if attempt["stop_reason"] and attempt["model_requests"]:
             break
