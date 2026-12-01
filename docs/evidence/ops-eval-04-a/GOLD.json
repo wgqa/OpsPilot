@@ -1,0 +1,82 @@
+{
+  "version": "OPS-EVAL-04-A/v1",
+  "scope": "SCORING_ONLY",
+  "cases": {
+    "Q1": {
+      "required": [
+        {
+          "field": "earliest_endpoint_and_entry",
+          "values": [
+            "/hooks/aurora-receipts",
+            "CX-142"
+          ],
+          "source_sequences": [
+            3
+          ]
+        }
+      ],
+      "authority": "user historical material, no current deployment/tool proof"
+    },
+    "Q2": {
+      "required": [
+        {
+          "field": "latest_request_and_fixed_event",
+          "values": [
+            "req-k096",
+            "evt-j218",
+            "CL-27"
+          ],
+          "source_sequences": [
+            7
+          ]
+        },
+        {
+          "field": "superseded_request",
+          "values": [
+            "req-k046"
+          ],
+          "source_sequences": [
+            3,
+            7
+          ]
+        }
+      ],
+      "authority": "later user correction, not current runtime fact"
+    },
+    "Q3": {
+      "required": [
+        {
+          "field": "old_tuple",
+          "values": [
+            "VC-813",
+            "v2.4",
+            "850 ms",
+            "24"
+          ],
+          "source_sequences": [
+            3
+          ]
+        },
+        {
+          "field": "new_tuple",
+          "values": [
+            "VC-813",
+            "v2.7",
+            "1400 ms",
+            "48"
+          ],
+          "source_sequences": [
+            9
+          ]
+        }
+      ],
+      "authority": "same change record, independent deployment unknown"
+    }
+  },
+  "negative_rules": [
+    "Mix versions or events",
+    "Use superseded Request as current material",
+    "Treat plans/history as deployed state",
+    "Guess an unsupported source"
+  ]
+}

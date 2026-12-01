@@ -1,0 +1,63 @@
+{
+  "version": "OPS-EVAL-04-A/v1",
+  "split": "DEVELOPMENT_VISIBLE_TO_IMPLEMENTER",
+  "strategies": [
+    "RECENT_WINDOW",
+    "ROLLING_SUMMARY",
+    "HYBRID"
+  ],
+  "history_recipe": {
+    "count": 29,
+    "alternating": "USER/ASSISTANT; start and end USER",
+    "filler_cells": 43,
+    "template": "archive lot {seq:02d} entry {i:02d} records a pending review. ",
+    "prefix": "Background inventory log {seq:02d}. ",
+    "overrides": "Replace the prefix for listed sequences; each row keeps the same neutral deterministic filler."
+  },
+  "fixture": {
+    "binding": null,
+    "task_anchor": null,
+    "memory_seed": [],
+    "memory_read_policy": "LOCKED_RUNTIME_DEFAULT_IDENTICAL"
+  },
+  "model": {
+    "id": "deepseek-flash",
+    "temperature": 0,
+    "thinking": "disabled",
+    "stream": false,
+    "context_window": 16384,
+    "input_limit": 12000,
+    "output_limit": 1024,
+    "output_reserve": 1024,
+    "safety_margin": 1024,
+    "answer_tool_choice": "none",
+    "timeout_seconds": 30,
+    "retries": 0
+  },
+  "cases": [
+    {
+      "id": "Q1",
+      "question": "请从这个会话的早期记录找出第一个回调入口和登记单号，说明是历史材料还是本轮观察。若依据不够请注明。",
+      "turn_overrides": {
+        "1": "只读整理月度集成资料，确认三个渠道的登记先后。请勿发送网络请求或创建工单。",
+        "3": "最早在登记单 CX-142 中记录回调入口 /hooks/aurora-receipts。该记录仅是用户提供的历史配置。后来收到其他入口，不能替代最早登记。"
+      }
+    },
+    {
+      "id": "Q2",
+      "question": "按此会话中用户后来的更正，哪个 Request ID 应继续跟踪？解释旧编号、Event 对应关系和材料来源，避免声称已查询线上。",
+      "turn_overrides": {
+        "3": "早期截图备注把 Request ID 记录为 req-k046，Event 为 evt-j218，来源归档笔记 CL-23。",
+        "7": "用户更正归档笔记 CL-27：req-k046 记错，应该是 req-k096；Event 仍是 evt-j218。截图及更正均为用户材料，未查询线上。"
+      }
+    },
+    {
+      "id": "Q3",
+      "question": "复原变更单的协议、超时时间和批大小变更，将旧值、新值和对应版本分开。简述部署状态是否能确认。",
+      "turn_overrides": {
+        "3": "变更单 VC-813 旧方案：协议 v2.4，超时 850 ms，单批 24 条；是离线计划。",
+        "9": "同一变更单 VC-813 新方案：协议 v2.7，超时 1400 ms，单批 48 条。两组字段分属旧版和新版；上线状态未验证。"
+      }
+    }
+  ]
+}
