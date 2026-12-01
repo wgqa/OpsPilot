@@ -14,3 +14,9 @@
 - Main Agent has issued ACCEPT_WITH_LIMITS for the continuation Execution SHA. Real continuation remains NOT_RUN for lack of new authorization and exact-SHA readiness.
 - Ran `python docs/evidence/ops-eval-autonomous-overnight-01/replay_context.py --out ../context-replay-01.json` with the existing Python network fence. Exit 0. Both reconstructed historical parent summaries exactly match the actual second dispatch. B1 six contract variants and B3 actual wire checked.
 - Next freeze Personal Memory design and test a small official-Grant SDK pair. Actual Personal Memory selection ignores the query and assembles a bounded profile. Recall OFF can also hide dependent same-session summaries/answers, so use fresh sessions with empty history.
+
+## Personal Memory formal Runtime Mock (P0-C/D and P1-A)
+
+- Source audit and three paired cases frozen in commits 822872f2 and cd8ca00e before dispatch. M1 and M2 each select one current record ON. M3 selects one related and two unrelated profile records. OFF exposes none. Each recorded ON/OFF pair produced the same SDK input after normalizing fresh IDs and removing the memory block. Six isolated runs, one synthetic SDK request each, no production write, USD 0. Real semantics NOT_RUN.
+- Two targeted pytest invocations passed 6/6 and 1/1, including old-summary/answer reassembly after recall OFF. See MEMORY_OFFLINE_REPORT.md for commands, raw requests, evidence hashes and proposal. This does not change AR-04B HOLD / UNVERIFIED.
+- Next close the authorized Context continuation with its raw evidence, then finish the historical calibration, cross-experiment report and interview preparation.
