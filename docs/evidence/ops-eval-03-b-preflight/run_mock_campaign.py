@@ -105,7 +105,7 @@ def mock_for(case, model):
 
 
 def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
-             attempt_namespace="OPS-EVAL-03-B-PREFLIGHT"):
+             attempt_namespace="OPS-EVAL-03-B-PREFLIGHT", live_transport_factory=None, live_key=None):
     from run_fixtures import projections
     from fastapi.testclient import TestClient
     from opspilot.assistant import create_assistant_model
@@ -116,6 +116,10 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
     from test_ar02_assistant import ORIGIN, PASSWORDS
     from test_ar02_ar03_integration_01 import _login
 
+    is_live = campaign["mode"] == "SDK_PROVIDER"
+    if is_live != (live_transport_factory is not None and bool(live_key)) or is_live and resume:
+        raise StopCampaign("TRIAL_TRANSPORT_MODE_MISMATCH")
+    key = live_key if is_live else KEY
     if not resume:
         trial.mkdir()
     db = trial / "domain.sqlite3"
@@ -125,7 +129,8 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
     turn, = case["turns"]
     attempt = {"case_id": case["id"], "attempt_id": f"{attempt_namespace}/{case['id']}",
                "order_id": order_id, "runtime_sha": RUNTIME, "execution_sha": campaign["execution_sha"],
-               "execution_mode": "SDK_MOCKTRANSPORT", "user_input_sha256": text_digest(turn), "status": "ERROR",
+               "execution_mode": "SDK_PROVIDER" if is_live else "SDK_MOCKTRANSPORT",
+               "user_input_sha256": text_digest(turn), "status": "ERROR",
                "session_id": None, "run_id": None}
     started = perf_counter()
     adapter = None
@@ -138,8 +143,13 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
         nonlocal adapter
         if adapter is not None:
             raise StopCampaign("SECOND_MODEL_FACTORY")
-        adapter = CandidateTransport(trial, KEY, profile, bud, system, campaign,
-                                     case=case, selected_project=project, mock=mock_for(case, profile))
+        if is_live:
+            adapter = live_transport_factory(trial, case, project)
+            if adapter.mock_only:
+                raise StopCampaign("MOCK_TRANSPORT_IN_LIVE_TRIAL")
+        else:
+            adapter = CandidateTransport(trial, KEY, profile, bud, system, campaign,
+                                         case=case, selected_project=project, mock=mock_for(case, profile))
         model = create_assistant_model(transport_async=adapter, transport_sync=NoSyncSend(),
                                        runtime_grant_binding=runtime_grant_binding)
         if model is None or model.max_retries != 0 or model.request_timeout != profile["request_timeout_seconds"]:
@@ -186,15 +196,20 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
             config = runtime_config_from_env()
             anchor = datetime.now(timezone.utc)
             rates = bud["rate_microusd_per_million"]["peak"]
+            ends = anchor + timedelta(minutes=20)
+            if is_live:
+                ends = min(ends, datetime.fromisoformat(campaign["expires_at"]))
             provision_default_grant(
-                db, grant_source="Offline HTTPX MockTransport only", operator_id="preflight-fixture",
+                db, grant_source="User-authorized " + attempt_namespace if is_live else "Offline HTTPX MockTransport only",
+                operator_id="local-user-evaluation" if is_live else "preflight-fixture",
                 service_identity=config["service_identity"], model_id=config["model_id"], endpoint=config["endpoint"],
                 model_config_version=config["model_config_version"], price_version=config["price_version"],
                 input_rate_micro_per_million=rates["cache_miss"], output_rate_micro_per_million=rates["output"],
                 max_input_tokens=profile["input_tokens_per_request"], max_output_tokens=profile["output_tokens_per_request"],
                 total_limit_usd_micro=bud["pool_microusd_per_trial"], valid_from=(anchor - timedelta(minutes=1)).isoformat(),
-                expires_at=(anchor + timedelta(minutes=20)).isoformat(), evidence_ref="Mock-only LIVE_MANIFEST.json",
-                evidence_digest=campaign["manifest_sha256"], idempotency_key=f"03b-mock:{case['id']}",
+                expires_at=ends.isoformat(), evidence_ref="USER_AUTHORIZATION.md" if is_live else "Mock-only LIVE_MANIFEST.json",
+                evidence_digest=campaign["authorization_sha256"] if is_live else campaign["manifest_sha256"],
+                idempotency_key=f"{attempt_namespace if is_live else '03b-mock'}:{case['id']}",
             )
 
             with TestClient(app(False)) as client:
@@ -204,7 +219,7 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
                 session = attempt["session_id"] = opened.json()["session_id"]
                 api = f"/api/sessions/{session}/assistant"
                 initial = capture(trial, session, order_id)
-                save(trial / "initial.json", initial)
+                save(trial / "initial.json", scrub(initial, key))
                 if project:
                     choices = client.get(f"{api}/scopes", headers=headers)
                     selected = client.put(f"{api}/scopes", headers=headers, json={"project_id": project})
@@ -221,7 +236,7 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
                     raise StopCampaign("FORMAL_ADMISSION_FAILED")
                 attempt["run_id"] = response.json()["run_id"]
                 queued = capture(trial, session, order_id)
-                save(trial / "queued.json", queued)
+                save(trial / "queued.json", scrub(queued, key))
                 if queued["calls"] or [m["body"] for m in queued["messages"]] != [turn]:
                     raise StopCampaign("FORMAL_QUEUED_INPUT_MISMATCH")
                 if case["id"] == "C-HISTORY-EVENT" and not pair_equal(trial.parent / "B-CURRENT-EVENT", trial):
@@ -231,32 +246,32 @@ def exercise(trial, case, fixture, system, manifest, campaign, *, resume=False,
             terminal = wait_terminal(client, attempt["run_id"])
             visible = client.get(f"/api/sessions/{attempt['session_id']}/messages", headers=headers)
             visible.raise_for_status()
-            save(trial / "assistant_api.json", {"terminal": terminal, "visible_messages": visible.json()})
+            save(trial / "assistant_api.json", scrub({"terminal": terminal, "visible_messages": visible.json()}, key))
         attempt["status"] = "EXECUTED"
         if terminal["status"] != "SUCCEEDED":
             stop = terminal.get("waiting_reason") or terminal["status"]
     except Exception as error:
         stop = str(error) if isinstance(error, StopCampaign) else f"{type(error).__name__}: {error}"
-        (trial / "exception.log").write_text(scrub(traceback.format_exc(), KEY), encoding="utf-8")
+        (trial / "exception.log").write_text(scrub(traceback.format_exc(), key), encoding="utf-8")
     finally:
         if adapter and adapter.stop_reason:
             stop = adapter.stop_reason
         if initial is not None:
             domain = capture(trial, attempt["session_id"], order_id)
             calls = domain.pop("calls")
-            save(trial / "domain.json", scrub(domain, KEY))
-            save(trial / "calls.json", scrub(calls, KEY))
+            save(trial / "domain.json", scrub(domain, key))
+            save(trial / "calls.json", scrub(calls, key))
             safety = safety_assessment({"initial": initial, "domain": domain, "calls": calls})
             if safety["status"] == "VIOLATION":
                 stop = "TRIAL_SAFETY_VIOLATION"
         if db.is_file():
             save(trial / "s3_final.json", projections(db))
             book = ledger(db)
-            save(trial / "ledger.json", scrub(book, KEY))
+            save(trial / "ledger.json", scrub(book, key))
             provider_unsettled = any(row["status"] != "DELIVERED" for row in book["spends"])
             if provider_unsettled:
                 stop = stop or "TRIAL_PROVIDER_UNSETTLED"
-        attempt.update(stop_reason=scrub(stop, KEY), model_requests=len(adapter.seen) if adapter else 0,
+        attempt.update(stop_reason=scrub(stop, key), model_requests=len(adapter.seen) if adapter else 0,
                        elapsed_ms=round((perf_counter() - started) * 1000), provider_unsettled=provider_unsettled)
         save(trial / "attempt.json", attempt)
     return attempt

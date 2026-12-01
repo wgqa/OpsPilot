@@ -231,7 +231,8 @@ class LiveTransport(httpx.AsyncBaseTransport):
                     await response.aclose()
             text = raw_body.decode("utf-8", errors="replace")
             safe_body = scrub(text, self.key)
-            observed.update(body_utf8=safe_body, redacted=safe_body != text)
+            observed.update(body_utf8=safe_body, redacted=safe_body != text,
+                            response_sha256=sha256(raw_body).hexdigest())
             try:
                 payload = json.loads(text)
             except ValueError:

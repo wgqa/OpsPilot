@@ -42,9 +42,11 @@ def sent_state(bundle, run, user, binding, snapshot, case, system, answer):
                for row, req in zip(requests, wire, strict=True))
     ):
         return {"status": "UNVERIFIED", "reason": "MISSING_DUPLICATE_OR_MISMATCHED_DUAL_TRACE", "origin": origin}
+    accounting = ("app_settled_microusd" if bundle["attempt"]["execution_mode"] == "SDK_PROVIDER"
+                  else "synthetic_settlement_microusd")
     return {"status": "PASS_COMPATIBLE" if compatible else "PASS_STANDARD", "rule": COMPAT_VERSION, "origin": origin,
             "legacy_boundary": status, "requests": requests,
-            "synthetic_settlement_microusd": sum(row["settled_usd_micro"] for row in requests)}
+            accounting: sum(row["settled_usd_micro"] for row in requests)}
 
 
 def match_history(calls, event_id, independent, binding, domain):
