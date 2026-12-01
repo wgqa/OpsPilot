@@ -20,3 +20,9 @@
 - Source audit and three paired cases frozen in commits 822872f2 and cd8ca00e before dispatch. M1 and M2 each select one current record ON. M3 selects one related and two unrelated profile records. OFF exposes none. Each recorded ON/OFF pair produced the same SDK input after normalizing fresh IDs and removing the memory block. Six isolated runs, one synthetic SDK request each, no production write, USD 0. Real semantics NOT_RUN.
 - Two targeted pytest invocations passed 6/6 and 1/1, including old-summary/answer reassembly after recall OFF. See MEMORY_OFFLINE_REPORT.md for commands, raw requests, evidence hashes and proposal. This does not change AR-04B HOLD / UNVERIFIED.
 - Next close the authorized Context continuation with its raw evidence, then finish the historical calibration, cross-experiment report and interview preparation.
+
+## Authorized Context continuation and failure calibration (P0-A and P1-B)
+
+- New authorization and independent readiness matched the published digests. Exact b7061115 once, new external output, claim preserved. One real Q2-HYBRID SUMMARY, then CONTEXT_SUMMARY_ITEM_INVALID, 3 NOT_RUN, no retries. Original Claim retained. Archive remotely verified at f58ad487 and merged only into this evidence candidate. The original program scoring and past packs remain intact. See ../ops-eval-04-a-continuation/live-01/REPORT.md.
+- Historical Provider replay verified 28 files, two review bindings and 10/10 controls. New failure-specific decision evidence 11/11. Kept first utility import failure. See FAILURE_TAXONOMY.md.
+- No further Context paid action. Next compile the cross-campaign denominators and interview knowledge asset, and document Memory's zero-fee readiness boundaries.
