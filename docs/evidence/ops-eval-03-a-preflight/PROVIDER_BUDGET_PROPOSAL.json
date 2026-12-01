@@ -1,0 +1,41 @@
+{
+  "status": "PROPOSAL_ONLY",
+  "verified_on_asia_shanghai": "2026-12-01",
+  "official_sources": [
+    "https://api-docs.deepseek.com/quick_start/pricing/",
+    "https://api-docs.deepseek.com/updates/?release=releasing-the-full-suite-of-application-apis"
+  ],
+  "provider": "DeepSeek",
+  "endpoint": "https://api.deepseek.com/chat/completions",
+  "model_id": "deepseek-flash",
+  "published_routed_version": "DeepSeek-V4.1-Flash-1017",
+  "usd_per_million_tokens": {
+    "peak": {"input_cache_hit": 0.006, "input_cache_miss": 0.3, "output": 1.2},
+    "off_peak": {"input_cache_hit": 0.003, "input_cache_miss": 0.15, "output": 0.6}
+  },
+  "peak_hours": "01:00-04:00 and 06:00-10:00 UTC Monday-Friday, excluding Chinese public holidays",
+  "rate_for_grant": {
+    "price_version": "DEEPSEEK_FLASH_PEAK_2026-12-01",
+    "input_rate_micro_per_million": 300000,
+    "output_rate_micro_per_million": 1200000
+  },
+  "request": {"max_input_tokens": 12000, "max_output_tokens": 2048, "reserved_usd_micro": 6058, "timeout_seconds": 30},
+  "per_trial": {"trials": 1, "max_requests": 8, "max_input_tokens": 96000, "max_output_tokens": 16384, "max_total_tokens": 112384, "usd_micro": 48464},
+  "experiment": {"trials": 2, "max_requests": 16, "max_input_tokens": 192000, "max_output_tokens": 32768, "max_total_tokens": 224768, "usd_micro": 96928, "max_usd": 0.096928},
+  "calculation": "ceil(12000 * 0.3 + 2048 * 1.2) USD micro per request, multiplied by 8 per trial and 2 trials",
+  "assumptions": [
+    "Grant reserves at peak and treats all inputs as cache misses. This is the application reservation ceiling within the agreed token bounds.",
+    "The request-side input count is an estimate. If actual provider usage is higher, the already-sent request can exceed its reservation. The Runtime persists the violation and pauses; the next trial stops.",
+    "Use the reported provider Usage and immutable ledger for reconciliation. A send or fee in UNKNOWN stays unresolved with reservation held. No price is inferred from missing Usage.",
+    "The provider model name is an alias. Reconfirm the published version and current rate before requesting a credential-bound grant."
+  ],
+  "authorization_required": {
+    "approval": "New explicit user approval for this pair, pinned Runtime, model profile and ceiling",
+    "grant": "Two independent, short-lived audited default Runtime Grants on trial-specific databases, each with a USD 0.048464 pool",
+    "input_profile": "Native CONTUX_S3_V1 Auxiliary limit of eight Assistant or compression calls per task; no override",
+    "stop_conditions": ["invalid grant", "price or model drift", "request or ledger mismatch", "HTTP or model error", "timeout", "unknown send or settlement", "budget exhaustion", "usage above bound", "scope violation"],
+    "automatic_retries": 0,
+    "manual_retries": 0,
+    "current_authorized_real_usd": 0
+  }
+}
