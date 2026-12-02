@@ -1,0 +1,200 @@
+{
+  "version": "OPS-EVAL-04-B-HOLDOUT-LIVE-01/v1",
+  "campaign_id": "OPS-EVAL-04-B-HOLDOUT-LIVE-01",
+  "runtime_sha": "a0321d568033b0dfdcc40e527d743a698e418761",
+  "development_base": "c29777179c51f4f38aeeb51aad7113c858776ce0",
+  "fixture_generator_sha": "946e959fd8e358791d1d8e8e691d820af7ce2283",
+  "cases": [
+    "HO01",
+    "HO02",
+    "HO03",
+    "HO04",
+    "HO05",
+    "HO06",
+    "HO07",
+    "HO08",
+    "HO09",
+    "HO10"
+  ],
+  "trials_per_case": 1,
+  "trials": [
+    {
+      "id": "HO01",
+      "answer_max": 5,
+      "summary_max": 0,
+      "tools": [
+        "get_order_status",
+        "get_callback_delivery",
+        "get_receiver_processing",
+        "get_callback_transport_history"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO02",
+      "answer_max": 0,
+      "summary_max": 0,
+      "tools": [],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO03",
+      "answer_max": 5,
+      "summary_max": 0,
+      "tools": [
+        "get_order_status",
+        "get_callback_delivery",
+        "get_receiver_processing",
+        "get_callback_transport_history"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO04",
+      "answer_max": 0,
+      "summary_max": 0,
+      "tools": [],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO05",
+      "answer_max": 6,
+      "summary_max": 0,
+      "tools": [
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO06",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "RECENT_WINDOW"
+    },
+    {
+      "id": "HO07",
+      "answer_max": 3,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes",
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO08",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO09",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO10",
+      "answer_max": 4,
+      "summary_max": 0,
+      "tools": [
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    }
+  ],
+  "potential_technical_blocks": [
+    "HO02",
+    "HO04"
+  ],
+  "fixed_profile": {
+    "id": "deepseek-flash",
+    "context_window": 16384,
+    "input_limit": 12000,
+    "output_reserve": 1024,
+    "safety_margin": 1024
+  },
+  "model": {
+    "id": "deepseek-flash",
+    "official_routed_version": "DeepSeek-V4.1-Flash-1017",
+    "endpoint": "https://api.deepseek.com/chat/completions",
+    "temperature": 0,
+    "thinking": "disabled",
+    "stream": false,
+    "parallel_tool_calls": false,
+    "request_timeout_seconds": 30,
+    "sdk_retries": 0,
+    "transport_retries": 0,
+    "manual_retries": 0,
+    "input_tokens_per_request": 12000,
+    "output_tokens_per_request": 1024
+  },
+  "budget": {
+    "campaign_requests": 26,
+    "reservation_microusd_per_request": 4829,
+    "campaign_reservation_microusd": 125554,
+    "rate_microusd_per_million": {
+      "peak": {
+        "cache_hit": 6000,
+        "cache_miss": 300000,
+        "output": 1200000
+      },
+      "off_peak": {
+        "cache_hit": 3000,
+        "cache_miss": 150000,
+        "output": 600000
+      }
+    },
+    "currently_authorized_microusd": 0
+  },
+  "time": {
+    "ho01_min_before_dispatch_seconds": 32,
+    "ho01_runtime_request_timeout_seconds": 30,
+    "ho01_boundary": "At or after retry_at, stop the trial/campaign, retain settlement and mark SCORE_UNVERIFIED_TIME_WINDOW."
+  },
+  "stop_on": [
+    "NO_AUTH",
+    "READINESS_OR_SHA_OR_PRICE_DRIFT",
+    "ALREADY_CLAIMED",
+    "CAP_EXHAUSTED",
+    "USAGE_UNKNOWN_OR_EXCEEDED",
+    "UNSETTLED_LEDGER",
+    "PROVIDER_SDK_TRANSPORT_OR_TIMEOUT",
+    "INVALID_COMPLETION",
+    "SOURCE_SCOPE_OR_TOOL_VIOLATION",
+    "PROTECTED_STATE_DELTA",
+    "HO01_TIME_WINDOW_INSUFFICIENT_OR_CROSSED"
+  ],
+  "live_activation": "ALL_TEN_ADMISSION_REQUIRED; if any slot is blocked the frozen ten-slot live configuration cannot activate",
+  "offline_mode": "TECHNICAL_MOCK_ONLY; never a holdout semantic grade",
+  "pricing_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "pricing_observed_beijing_date": "2026-12-02"
+}
