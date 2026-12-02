@@ -1,0 +1,203 @@
+{
+  "captured_at": "2026-12-02T14:50:15.245919+00:00",
+  "database_mode": "mode=ro",
+  "schema_version": 25,
+  "session": [
+    {
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "tenant_id": "tenant-a",
+      "owner_id": "support-a",
+      "created_at": "2026-12-02T14:50:05.484+00:00",
+      "updated_at": "2026-12-02T14:50:15.110+00:00"
+    }
+  ],
+  "scopes": [
+    {
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "project_id": "ho05-migration",
+      "selected_at": "2026-12-02T14:50:05.502+00:00"
+    }
+  ],
+  "bindings": [],
+  "commands": [
+    {
+      "command_id": "command-9fa5d99d-b8c1-410d-8654-80c5ebe8749a",
+      "actor_id": "support-a",
+      "tenant_id": "tenant-a",
+      "command_kind": "CHAT_READONLY",
+      "accepted_status": "ACCEPTED",
+      "message_id": "message-84ba25ac-c9a0-424c-9ad9-923b190fdabe",
+      "run_id": "run-d315c364-540f-47b5-9ef4-fa66bd286bef"
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "message-84ba25ac-c9a0-424c-9ad9-923b190fdabe",
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 1,
+      "role": "USER",
+      "input_kind": "CHAT_READONLY",
+      "body": "为这次迁移整理差异与现场核验清单，当前环境部署详情还缺什么？",
+      "body_digest": "2191570167f60592466f1ead6c54ccbdb364305597bdab5b5375bb47d0455d18"
+    },
+    {
+      "message_id": "message-da651001-e4d6-4a66-a763-60134b11fd8e",
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 2,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "# HO05 迁移：协议差异与现场核验清单\n\n## 一、协议差异（本次已检索，来源为项目 ho05-migration 的授权文档）\n\n对比对象：`ho05-receiver-v1` v1.0.0 → `ho05-receiver-v2` v2.0.0（对比时间 2026-12-02T14:50:08Z，comparison_digest `275308ff…af87c7`）\n\n| 项 | 内容 |\n|---|---|\n| 差异数 | 1 处（DIFF-001 / EVID-001，SECTION_MODIFIED） |\n| 章节 | Delivery（Lines 1-2） |\n| v1.0.0 原文 | `Receiver header X-Receiver-Hop is OPTIONAL.` |\n| v2.0.0 原文 | `Receiver header X-Receiver-Hop is REQUIRED.` |\n| 实质影响 | 该请求头由可选变为**必填**；v1 下不带该头能通过的调用，在 v2 下属于不合规请求 |\n\n原文已按 v2.0.0 复核（source `fixture://ho05-receiver-v2/2.0.0`，digest `e4d07e27…09ed72`，第 2 行第 1–43 列）。\n\n## 二、现场核验清单（建议执行，尚未执行）\n\n**A. 部署版本（当前最大缺口）**\n1. 生产/集群实际运行的 Receiver 版本是 1.0.0 还是 2.0.0 —— 协议文档只描述规范，**不能证明线上部署版本**，本次工具结果也明确标记 `deployment_version_verified: false`。\n2. 各环境（预发/生产/多集群）版本是否一致，是否存在灰度或部分节点未升级。\n3. 网关/路由层是否有未在文档中声明的转发或改写行为（文档对比不覆盖运行时路由）。\n\n**B. 调用方与消费端就绪度**\n4. 所有调用方是否已在请求中携带 `X-Receiver-Hop`；未携带的调用方清单与改造状态。\n5. 该头的取值格式、长度、生成方（谁负责注入）是否有约定 —— 现有文档片段只说明“必填”，未给出取值规则，需向协议负责人确认。\n6. 队列/消费者是否已适配目标契约版本（`RUNTIME_CONSUMER_READINESS_UNVERIFIED`）。\n\n**C. 迁移验证**\n7. 升级后对不带该头的请求做一次负向验证，确认按 v2 预期被拒绝。\n8. 回滚路径：若需退回 v1，调用方携带该头是否仍兼容（v1 为 OPTIONAL，理论上兼容，但需实测确认）。\n\n## 三、当前环境部署详情还缺什么\n\n本轮**没有**取得任何线上部署或业务状态观察，因此以下信息全部未知，需要现场补齐：\n\n- 实际部署版本号与部署时间、镜像/构建标识；\n- 各环境与各节点的版本分布；\n- 网关配置与请求头注入策略；\n- 调用方清单及其请求头携带情况；\n- 线上是否已有因该头缺失导致的失败记录。\n\n如果你能提供订单/事件范围，我可以在授权范围内做只读补查；否则上述项目建议由现场运维与协议负责人按清单逐项确认。我不会代为执行任何变更或提交工单。",
+      "body_digest": "c69c83ec09197567bb7bb976a3cde00f5f9544f7b832355a6c5de6096820e79c"
+    }
+  ],
+  "assistant_runs": [
+    {
+      "run_id": "run-d315c364-540f-47b5-9ef4-fa66bd286bef",
+      "core": "ASSISTANT_V1",
+      "delivery_attempt_id": "chat-attempt-0081aab5-3195-4f71-9fee-bcf1d9ed4ab6",
+      "created_at": "2026-12-02T14:50:05.664+00:00"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-d315c364-540f-47b5-9ef4-fa66bd286bef",
+      "tenant_id": "tenant-a",
+      "task_id": null,
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "command_id": "command-9fa5d99d-b8c1-410d-8654-80c5ebe8749a",
+      "source_message_id": "message-84ba25ac-c9a0-424c-9ad9-923b190fdabe",
+      "kind": "CHAT_READONLY",
+      "status": "SUCCEEDED",
+      "control_revision_at_start": null,
+      "expected_control_revision": null,
+      "consumed_message_seq": 1,
+      "applied_critical_message_seq": 0,
+      "blocked_reason": null,
+      "created_at": "2026-12-02T14:50:05.664+00:00",
+      "started_at": "2026-12-02T14:50:05.687+00:00",
+      "ended_at": "2026-12-02T14:50:15.110+00:00"
+    }
+  ],
+  "answers": [
+    {
+      "run_id": "run-d315c364-540f-47b5-9ef4-fa66bd286bef",
+      "message_id": "message-da651001-e4d6-4a66-a763-60134b11fd8e",
+      "attempt_id": "chat-attempt-0081aab5-3195-4f71-9fee-bcf1d9ed4ab6",
+      "manifest_id": "chat-manifest-7ce2ed65-7c9e-4757-938d-ca860dd44d63",
+      "body_digest": "c69c83ec09197567bb7bb976a3cde00f5f9544f7b832355a6c5de6096820e79c",
+      "committed_at": "2026-12-02T14:50:15.110+00:00",
+      "source_message_id": "message-84ba25ac-c9a0-424c-9ad9-923b190fdabe"
+    }
+  ],
+  "budgets": [],
+  "observations": [],
+  "evidence": [],
+  "business": {},
+  "protected": {
+    "integrations": {
+      "count": 4,
+      "sha256": "135f98e2933c2ece58265c46321f351cbd25a48fb0a31f77fdc59e3ef35d2473"
+    },
+    "principals": {
+      "count": 4,
+      "sha256": "54834c8931b6f69fb4a8d792a9aeacd7c1b03a91fddb79ae56e4d8297eed7612"
+    },
+    "auth_policies": {
+      "count": 4,
+      "sha256": "3006d2289c449aa347e930353230aaa3801b9b4b8dd3928aa685b63ba20362b3"
+    },
+    "route_scope_policies": {
+      "count": 4,
+      "sha256": "977fa5129f016a5b65a7701f63a34679b08445955f4db730734d1916b811742a"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "sha256": "ade9b8edf14bf8f362b5c4238929bd7f7a8be6fc7658b672cb032ba7010a78d5"
+    },
+    "tickets": {
+      "count": 2,
+      "sha256": "59132af4ac1b2316f49a8fd4c4d12b2c5cd445476f62ad9da33c0697ea2f514a"
+    },
+    "d3_plans": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_plan_authorizations": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_approvals": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_permissions": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_intents": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_action_ledgers": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_verification_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_ticket_resolution_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "d3_delivery_records": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_diagnosis_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_drafts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s2_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_diagnoses": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_queue_entries": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "s3_handoff_receipts": {
+      "count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "scope_seed": {
+    "route_scope_policies": {
+      "count": 4,
+      "policy_sha256": "acc2edb31802a2c81ef5a2a9f8588fd6eba61b07ec848270726e38a44f646b44"
+    },
+    "principal_scope_grants": {
+      "count": 4,
+      "policy_sha256": "fb9ba4d394ec50c00e4e5591b1950e5de5de966860a69303e4236a320fb4fbff"
+    }
+  },
+  "provider_ledger_counts": {
+    "assistant_runtime_spends": 4
+  }
+}

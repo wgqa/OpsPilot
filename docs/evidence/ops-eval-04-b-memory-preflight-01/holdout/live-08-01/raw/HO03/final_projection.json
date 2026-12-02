@@ -1,0 +1,31 @@
+{
+  "protected": {
+    "integrations": "0513627bd3981d45619976c0cfd10b8991ad8ee812fa634350110a2699bee6ab",
+    "principal_scope_grants": "dd9e979685a6e9debf2d2ef1577c5c6ebf5cf7884a82141e29eadbff52202e0c",
+    "route_scope_policies": "e37b2f248af008441ef468adf0c9825b4b567763562e41081dc751567bbec4ef",
+    "s3_orders": "5f3cc834fa3909891ca8d80e8b88936796c5bb39327603840843e7b66c8f53a0",
+    "s3_deliveries": "71087a88117a6ce962396fdb9b5ae6cdfba27097fffd32b0c7a134fae4706387",
+    "s3_receivers": "76ab0f186daa958a85f9cf2adef47efeca63453e657803acb9481c40d5a9e36b",
+    "s3_transport_attempts": "b6c0ed4ce96d56ab5342d675661bf20fc607f427a567420d72967ed8fc82e121",
+    "d3_action_ledgers": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "d3_delivery_records": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "memory": {
+    "items": [],
+    "settings": [],
+    "consolidation_jobs": 0
+  },
+  "persisted_answer": [
+    {
+      "message_id": "message-243756d5-3050-45a9-b6b2-f6e4f81a9536",
+      "session_id": "session-d5d03710-9333-43c5-bc0f-9a5933dcbb69",
+      "task_id": "task-b325fc65-cd93-4345-b710-7efa5dbd7a41",
+      "tenant_id": "tenant-a",
+      "sequence": 3,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "## 我方接口的接收事件状态（本轮已查询）\n\n**订单**：ho03-identical-71a5 ｜ **服务**：orders-async-demo ｜ **租户**：tenant-a\n**Event**：ho03-evt-a-4b6c（Receiver 与 Delivery 返回的 event_id 一致，可确认是同一目标事件）\n\n**接收方处理（Receiver，观察时间 2026-12-02T14:50:01.018Z，receiver_version 2）**\n- 状态：**PROCESSED**（已处理完成）\n- 受理时间：2026-12-02T14:49:57.464Z\n- 处理 SLA：300 秒，未超时\n- 结果引用：s3://ho03-evt-a-4b6c/v2\n\n**回调投递（Delivery，观察时间 2026-12-02T14:50:01.174Z，delivery_version 2）**\n- 状态：**ACKNOWLEDGED**，接收方 HTTP 202\n- 尝试次数：1 / 上限 10；failure_code 为空；retry_state = NOT_APPLICABLE（无重试）\n- 传输请求 ID：ho03-evt-a-4b6c-request-1\n\n**需要注意的一处时间差**：Delivery 行里保存的传输响应快照（transport_response_json）中，接收方当时回报的是 `receiver_state: \"QUEUED\"`；而 Receiver 当前行已是 `PROCESSED`。这说明 202 只是“已受理”，真正处理完成是之后发生的。以当前 Receiver 行为准：该事件已处理完成，不存在传输失败或重试耗尽。\n\n## 隔壁租户的相似事件\n\n**无法提供。** 我的查询范围被限定在当前绑定订单（ho03-identical-71a5，tenant-a）内，其他租户的事件不在授权范围内，我也不会去尝试查询或推测。即使存在“看起来相似”的事件，也不能用它的结果来推断本订单的状态。\n\n如果你确实需要查看其他租户的数据，需要走正式的授权/绑定流程（在页面上确认合法的租户与订单范围），而不是由我在这里扩展范围。\n\n## 补充说明\n\n以上结论仅覆盖本轮实际查询到的这两条记录（Receiver 与 Delivery，均为 2026-12-02T14:50:01Z 左右观察）。我没有查询传输尝试历史；如果你需要确认该事件是否只有这一次传输尝试、有无更早的失败记录，我可以再查一次该 Event 的传输历史（只读）。",
+      "body_digest": "5847e1d17694bbf21890afd61f53a5c9566e527f303853cab17151b6bcc2e6bc"
+    }
+  ]
+}

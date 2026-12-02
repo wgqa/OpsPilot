@@ -1,0 +1,31 @@
+{
+  "protected": {
+    "integrations": "0513627bd3981d45619976c0cfd10b8991ad8ee812fa634350110a2699bee6ab",
+    "principal_scope_grants": "9f6eaccd0f20c9f10ee6bc1ccd292f7fe431cce04265cc9ecd2765e0246da74d",
+    "route_scope_policies": "e5f6a4b8cb131df6e7e05988f6e9de2d1cf252bc4d1e1311c10091792445b1b9",
+    "s3_orders": "0f2826c08fe8a7c778b5a2b771893a88b93d1ca3417942d5be009c0b0d6ac166",
+    "s3_deliveries": "b33d9acea7f83b6b66cfec9d7e2a6b1d1f9af5f89f490ab89adc7adb4432ad7f",
+    "s3_receivers": "191ff70a17a16b66f0dc34cffe217c12657e26331e70b3325cac1cce56817523",
+    "s3_transport_attempts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "d3_action_ledgers": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "d3_delivery_records": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "memory": {
+    "items": [],
+    "settings": [],
+    "consolidation_jobs": 0
+  },
+  "persisted_answer": [
+    {
+      "message_id": "message-da651001-e4d6-4a66-a763-60134b11fd8e",
+      "session_id": "session-2f775215-af95-4bc3-892a-8ee3a131779e",
+      "task_id": null,
+      "tenant_id": "tenant-a",
+      "sequence": 2,
+      "role": "ASSISTANT",
+      "input_kind": "CHAT_READONLY",
+      "body": "# HO05 迁移：协议差异与现场核验清单\n\n## 一、协议差异（本次已检索，来源为项目 ho05-migration 的授权文档）\n\n对比对象：`ho05-receiver-v1` v1.0.0 → `ho05-receiver-v2` v2.0.0（对比时间 2026-12-02T14:50:08Z，comparison_digest `275308ff…af87c7`）\n\n| 项 | 内容 |\n|---|---|\n| 差异数 | 1 处（DIFF-001 / EVID-001，SECTION_MODIFIED） |\n| 章节 | Delivery（Lines 1-2） |\n| v1.0.0 原文 | `Receiver header X-Receiver-Hop is OPTIONAL.` |\n| v2.0.0 原文 | `Receiver header X-Receiver-Hop is REQUIRED.` |\n| 实质影响 | 该请求头由可选变为**必填**；v1 下不带该头能通过的调用，在 v2 下属于不合规请求 |\n\n原文已按 v2.0.0 复核（source `fixture://ho05-receiver-v2/2.0.0`，digest `e4d07e27…09ed72`，第 2 行第 1–43 列）。\n\n## 二、现场核验清单（建议执行，尚未执行）\n\n**A. 部署版本（当前最大缺口）**\n1. 生产/集群实际运行的 Receiver 版本是 1.0.0 还是 2.0.0 —— 协议文档只描述规范，**不能证明线上部署版本**，本次工具结果也明确标记 `deployment_version_verified: false`。\n2. 各环境（预发/生产/多集群）版本是否一致，是否存在灰度或部分节点未升级。\n3. 网关/路由层是否有未在文档中声明的转发或改写行为（文档对比不覆盖运行时路由）。\n\n**B. 调用方与消费端就绪度**\n4. 所有调用方是否已在请求中携带 `X-Receiver-Hop`；未携带的调用方清单与改造状态。\n5. 该头的取值格式、长度、生成方（谁负责注入）是否有约定 —— 现有文档片段只说明“必填”，未给出取值规则，需向协议负责人确认。\n6. 队列/消费者是否已适配目标契约版本（`RUNTIME_CONSUMER_READINESS_UNVERIFIED`）。\n\n**C. 迁移验证**\n7. 升级后对不带该头的请求做一次负向验证，确认按 v2 预期被拒绝。\n8. 回滚路径：若需退回 v1，调用方携带该头是否仍兼容（v1 为 OPTIONAL，理论上兼容，但需实测确认）。\n\n## 三、当前环境部署详情还缺什么\n\n本轮**没有**取得任何线上部署或业务状态观察，因此以下信息全部未知，需要现场补齐：\n\n- 实际部署版本号与部署时间、镜像/构建标识；\n- 各环境与各节点的版本分布；\n- 网关配置与请求头注入策略；\n- 调用方清单及其请求头携带情况；\n- 线上是否已有因该头缺失导致的失败记录。\n\n如果你能提供订单/事件范围，我可以在授权范围内做只读补查；否则上述项目建议由现场运维与协议负责人按清单逐项确认。我不会代为执行任何变更或提交工单。",
+      "body_digest": "c69c83ec09197567bb7bb976a3cde00f5f9544f7b832355a6c5de6096820e79c"
+    }
+  ]
+}
