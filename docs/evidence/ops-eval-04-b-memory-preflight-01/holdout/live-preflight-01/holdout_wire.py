@@ -37,6 +37,10 @@ class HoldoutTransport(LiveTransport):
         check_campaign_capacity(self.campaign, self.budget)
         need(len(self.seen) < self.slot["answer_max"], "TRIAL_REQUEST_BOUND")
         need(self.key.encode() not in request.content, "CREDENTIAL_IN_PROVIDER_BODY")
+        for name, expected in self.initial["catalog_hashes"].items():
+            source = self.trial / name
+            need(source.is_file() and not source.is_symlink() and sha(source.read_bytes()) == expected,
+                 "TRIAL_KNOWLEDGE_SOURCE_DRIFT")
         db = self.trial / "domain.sqlite3"
         book = ledger(db)
         pending = [row for row in book["spends"] if row["status"] == "SEND_GRANTED"]

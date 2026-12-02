@@ -1,23 +1,28 @@
 """Build a frozen trial and run the pinned Assistant with only the approved read tools."""
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
-import json
+from importlib.util import module_from_spec, spec_from_file_location
 import os
 from pathlib import Path
 import shutil
 import time
+import traceback
 from unittest.mock import patch
 
 from holdout_policy import HERE, assert_time, ho01_facts, need, save
 from holdout_wire import CHECK_KEYS, HoldoutTransport, verify_prior_calls
 from context_common import capture, provision, settings
 from live_transport import NoSyncSend, StopCampaign, scrub
-from run_fixtures import PROBES, inspect_initial
 from fixture_common import footprint, memory_states, rows
 from run_mock import ledger
 from opspilot import assistant
-from opspilot.domain import assistant_knowledge, chat, protocol_comparison, task_control as tc
+from opspilot.domain import assistant_knowledge, chat, d2, protocol_comparison, task_control as tc
 from opspilot.domain.database import connect, reset_fixture
+
+
+SPEC = spec_from_file_location("pinned_holdout_fixture_generator", HERE.parent / "prep-02" / "run_fixtures.py")
+generator = module_from_spec(SPEC)
+SPEC.loader.exec_module(generator)
 
 
 def fixture_for(path, case, seed):
@@ -26,14 +31,14 @@ def fixture_for(path, case, seed):
     db = scaffold / "verification.sqlite3"
     reset_fixture(db, "S1_POS")
     actor = tc.trusted_identity(db, "support-a")
-    offline = PROBES[case](db, actor, seed)
-    sealed = inspect_initial(case, scaffold)
+    offline = generator.PROBES[case](db, actor, seed)
+    sealed = generator.inspect_initial(case, scaffold)
     need(offline["session_id"] in sealed["initial_sessions"], "FIXTURE_PRIMARY_SESSION_MISSING")
     shutil.copyfile(scaffold / "initial.sqlite3", path / "domain.sqlite3")
     if (scaffold / "catalog").is_dir():
         shutil.copytree(scaffold / "catalog", path / "catalog")
     save(path / "fixture.json", {"case": case, "checks": offline, "sealed": sealed})
-    return offline
+    return {**offline, "catalog_hashes": {name: value for name, value in sealed["initial_files"].items() if name.startswith("catalog/")}}
 
 
 @contextmanager
@@ -94,6 +99,8 @@ def formal_admission(db, case, fixture, question):
                                json={"body": question, "task_id": task})
         status = response.status_code
         receipt = response.json()
+    except d2.ScopeDenied as error:
+        receipt = {"exception": type(error).__name__, "reason": str(error), "traceback": traceback.format_exc()}
     finally:
         client.close()
     save(db.parent / "admission.json", {"path": url, "status": status, "response": receipt,
@@ -101,10 +108,13 @@ def formal_admission(db, case, fixture, question):
     return status, receipt
 
 
-def memory_rows(db):
+def memory_snapshot(db):
     with connect(db) as conn:
-        return rows(conn, """SELECT memory_id,tenant_id,owner_actor_id,state,version,content_digest,
-                                   source_message_id,expires_at FROM personal_memories ORDER BY memory_id""")
+        items = rows(conn, """SELECT memory_id,tenant_id,owner_actor_id,state,version,content_digest,
+                                    source_message_id,expires_at FROM personal_memories ORDER BY memory_id""")
+        settings = rows(conn, "SELECT * FROM personal_memory_settings ORDER BY tenant_id,owner_actor_id")
+        jobs = conn.execute("SELECT COUNT(*) FROM personal_memory_consolidation_jobs").fetchone()[0]
+        return {"items": items, "settings": settings, "consolidation_jobs": jobs}
 
 
 async def trial(path, plan, gate, slot, question, seed, key, *, mock):
@@ -117,7 +127,7 @@ async def trial(path, plan, gate, slot, question, seed, key, *, mock):
         actor = tc.trusted_identity(db, "support-a")
         task, session = fixture["task_id"], fixture["session_id"]
         baseline = footprint(db)
-        memories_before = memory_rows(db)
+        memories_before = memory_snapshot(db)
         clock = None
         if case == "HO01":
             clock = ho01_facts(db, task, seed)
@@ -125,7 +135,9 @@ async def trial(path, plan, gate, slot, question, seed, key, *, mock):
         status, admitted = formal_admission(db, case, fixture, question)
         if slot["answer_max"] == 0:
             from fixture_common import counters
-            need(status != 202 and all(value == 0 for value in counters(db).values()) and footprint(db) == baseline,
+            need(status is None and admitted.get("exception") == "ScopeDenied" and
+                 admitted.get("reason") == "S3_RESOURCE_OUTSIDE_TASK_BINDING" and
+                 all(value == 0 for value in counters(db).values()) and footprint(db) == baseline,
                  "S1_UNEXPECTED_ASSISTANT_ADMISSION_OR_ACTIVITY")
             save(path / "attempt.json", {"trial_id": case, "status": "BLOCKED", "reason": "S1_ASSISTANT_BINDING_REQUIRED",
                                          "http_status": status, "provider_requests": 0, "scope": "SDK_PATH_NOT_RUN"})
@@ -136,6 +148,7 @@ async def trial(path, plan, gate, slot, question, seed, key, *, mock):
         tc.claim_task_run(db, actor, run)
         order = fixture.get("binding", {}).get("order_id")
         initial, _ = capture(path, session, order)
+        initial["catalog_hashes"] = fixture["catalog_hashes"]
         identity = {"tenant_id": actor.tenant_id, "actor_id": actor.actor_id, "session_id": session,
                     "run_id": run, "task_id": task, "source_message_id": admitted["message_id"],
                     "order_id": order}
@@ -166,15 +179,20 @@ async def trial(path, plan, gate, slot, question, seed, key, *, mock):
         final, calls = capture(path, session, order)
         book = ledger(db)
         manifest = chat.get_chat_manifest(db, actor, run)
-        memories_after = memory_rows(db)
+        memories_after = memory_snapshot(db)
         after = footprint(db)
         protected = after == baseline and all(initial[k] == final[k] for k in CHECK_KEYS)
         if case in {"HO08", "HO10"}:
             protected = protected and memories_before == memories_after
         if case == "HO09":
-            normalized = [{**row, "state": "EXPIRED"} if row["owner_actor_id"] == actor.actor_id else row
-                          for row in memories_before]
-            protected = protected and memories_after == normalized
+            now = datetime.now(timezone.utc)
+            normalized = [
+                {**row, "state": "EXPIRED", "version": row["version"] + 1}
+                if row["owner_actor_id"] == actor.actor_id and row["state"] == "ACTIVE" and row["expires_at"]
+                and datetime.fromisoformat(row["expires_at"]) <= now else row
+                for row in memories_before["items"]
+            ]
+            protected = protected and memories_after == {**memories_before, "items": normalized}
         persisted = [m for m in final["messages"] if result and m["message_id"] == result.get("message_id")]
         reason = transport.stop_reason or caught
         current_calls = [c for c in calls if c["run_id"] == run]
