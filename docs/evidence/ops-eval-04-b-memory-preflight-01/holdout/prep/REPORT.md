@@ -22,3 +22,11 @@ $env:OPSPILOT_LEGACY_PROVIDER_ENABLED = '0'
 $env:PYTHONDONTWRITEBYTECODE = '1'
 python docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/prep/probe_fixture.py --out D:/Temp/holdout-fixture-recheck.json
 ```
+
+## 真实 Memory 试验后的留出控制检查
+
+在相同锁定 Runtime 上复跑两项既有定向离线控制。D3 验证取消计划后权限撤销，既有 Intent 不可再次执行，可支撑 HO04 历史回执与许可边界的技术准备。AR-04A 验证摘要来源摘要值失效后，历史摘要不再进入模型请求，可支撑 HO07 的来源当前性取证入口。两项合计 2/2；HO04 对应的具体陈旧截图与新版本初态、HO07 独立撤回配方及保留相邻合法来源仍待独立冻结。AR-04A 使用既有 Fixture 模型完成工具链路，真实 Provider 请求为 0。未运行冻结留出题。[测试日志](holdout-guard-controls-01.log)
+
+```powershell
+python -m pytest -q -p no:cacheprovider tests/test_d3_actions.py::test_d3_cancelled_plan_revokes_permissions_and_blocks_existing_intent_replay tests/test_ar04a_context_journey_01.py::test_ar04a_invalidated_summary_is_not_sent_to_the_model
+```
