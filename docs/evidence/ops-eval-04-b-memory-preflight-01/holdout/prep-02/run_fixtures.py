@@ -67,13 +67,18 @@ def inspect_initial(case, trial):
         check(sessions, "initial has no persisted session")
         runnable = db.execute("SELECT COUNT(*) FROM task_runs WHERE status IN ('QUEUED','RUNNING','INTERRUPTED_RECOVERABLE')").fetchone()[0]
         check(runnable == 0, "initial includes runnable fixture history")
+        open_attempts = db.execute(
+            "SELECT (SELECT COUNT(*) FROM chat_attempts WHERE status IN ('RESERVED','STREAMING')) "
+            "+ (SELECT COUNT(*) FROM context_compression_attempts WHERE status='RESERVED')"
+        ).fetchone()[0]
+        check(open_attempts == 0, "initial includes an open preparation attempt")
         run_status_counts = {row[0]: row[1] for row in db.execute(
             "SELECT status, COUNT(*) FROM task_runs GROUP BY status ORDER BY status")}
     files = [path, *sorted((trial / "catalog").glob("*"))]
     assets = {f.relative_to(trial).as_posix(): sha256(f.read_bytes()).hexdigest() for f in files}
     return {"case_id": case, "initial_bundle_sha256": digest(assets), "initial_files": assets,
             "initial_sessions": sessions, "initial_session_owners": owners,
-            "runnable_runs": runnable, "run_status_counts": run_status_counts}
+            "runnable_runs": runnable, "open_preparation_attempts": open_attempts, "run_status_counts": run_status_counts}
 
 
 def run(out, slots, plan):

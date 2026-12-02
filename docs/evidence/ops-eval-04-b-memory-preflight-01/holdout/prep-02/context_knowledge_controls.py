@@ -164,6 +164,12 @@ def ho07(db, owner, seed):
         check(parent["depends_on_summary_id"] == a["summary_id"] and seed["metric"] in dump_prompt(active)
               and any(r["summary_id"] == b["summary_id"] for r in active["summary_refs"]),
               "positive recursively persisted summary is actually selected before withdrawal")
+        closed = chat.fail_chat_attempt(
+            db, WORKER, active["attempt_id"], "FixtureControlClosed",
+            terminal_reason="FIXTURE_CONTROL_COMPLETE",
+            user_message="The preparation-only control ended without a model dispatch.",
+        )
+        check(closed["status"] == "FAILED", "positive probe must leave no open chat attempt")
         # Isolate and withdraw the old registry grant, then select the new legal Scope.
         policy["projects"][0].update(active=False, grant_version=2)
         registry.write_text(json.dumps(policy, sort_keys=True), encoding="utf-8")
