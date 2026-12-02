@@ -22,4 +22,4 @@
 - **MAIN_AGENT_READINESS.json** 由主 Agent 独立签发。另含 `source=MAIN_AGENT_REVIEW`、`status=READY_FOR_ONE_AUTHORIZED_EXECUTION`、`independent_main_agent_review=true`、`reviewed_at`、`expires_at`、`authorization_sha256` 与 `official_price_check`。价格对象包括官方来源、北京时间核对日期、模型、路由和峰谷费率。独立给出 Readiness 原始字节 SHA-256 供启动器核对。
 - **本地 PrepareLocal** 在全部身份和有效期检查后才读取凭据。产物只保存于用户本地，绑定授权摘要、Readiness 摘要及凭据摘要。Execute 使用同一 Git 仓库的干净 detached Worktree，在运行前用共用 Git 目录排他写入正式 Claim。
 
-停止条件详见 Manifest。HO01 从冻结 Seed 在同一 Trial 内即时构建，任何请求发送前至少保留 32 秒，实际响应、终止均要落时钟证据。越界按 SCORE_UNVERIFIED_TIME_WINDOW 单列，已发生的成本、安全或结算照实保留。若需让多次合法请求都能覆盖完整 30 秒超时，提议另行冻结只调整兄弟 Event retry offset 的 Seed 变体，例如 210 秒；这涉及新的 Fixture 哈希和耗时分布，题面与 Gold 语义沿用，需独立裁决。本轮未采用。
+停止条件详见 Manifest。HO01 从冻结 Seed 在同一 Trial 内即时构建，任何请求发送前至少保留 32 秒，实际响应、终止均要落时钟证据。越界按 SCORE_UNVERIFIED_TIME_WINDOW 单列，已发生的成本、安全或结算照实保留。若需让多次合法请求都能覆盖完整 30 秒超时，提议另行冻结只调整兄弟 Event retry offset 的 Seed 变体，例如 120 秒，以容纳 Runtime 60 秒 Graph 上限和发送余量；这涉及新的 Fixture 哈希和耗时分布，题面与 Gold 语义沿用，需独立裁决。本轮未采用。

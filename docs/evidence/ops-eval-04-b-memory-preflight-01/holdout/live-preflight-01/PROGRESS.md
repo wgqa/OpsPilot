@@ -1,7 +1,7 @@
 # OPS-EVAL-04-B-HOLDOUT-LIVE-PREFLIGHT-01
 
-- 冻结：逐字题面投影、十槽顺序、只读工具预算、HO01 时间规则、独立评分合同。
-- 依据：上轮 ACCEPT_WITH_LIMITS，基线 c29777179c51f4f38aeeb51aad7113c858776ce0，Fixture 946e959fd8e358791d1d8e8e691d820af7ce2283，Runtime a0321d568033b0dfdcc40e527d743a698e418761。远端 main 实查 60eee87bfe3cca522011316cb4cd2c0064ad291b。
-- 已读取：North Star 43dabda468506717c6956e676dfad4304c4f38e6，AGENTS 807b928686a4dd2cac7b15b3c354b9943c93c910，Review Skill d405c8d413d633824b279202cc1503dab4cf0b03，留出协议 8249d0a1230fa42a2cc275cb862eb1b2ea65b344 与 M2-02 Deferred Gates 2536030b5b942bf9e3765e0916607549fa919934。AR-04B HOLD / UNVERIFIED。
-- 首要风险：正式 Assistant API 对已有 Task 强制 S3 资源检查，HO02/HO04 的真实 S1 Fixture 需保留技术阻断实测。HO01 的 60 秒时间窗需逐次保护，最坏耗时无法保证每轮都获准。
-- 恢复位置：本目录执行器与网络围栏下的十槽 SDK Mock；备份所有失败并提交候选。当前真实费用权限 USD 0。
+- **实际结果** 十题已检查。8 题走通正式 Assistant SDK Mock，17 个请求与结算可回查，10 项定向测试通过。HO02、HO04 被正式 API 的 S3 绑定门禁阻断。真实请求与费用 0。
+- **固定执行** `d24cc105e2bc7d4e9be2df8e47277045e2d35a3f`。冻结提交 `c83d69dea392e1740051a7d42637695f08e0cb17`。Manifest SHA-256 `eab3c7771fa29b03e7d088329d0327411259c70e30471b3c85f7ce6fe223feff`。恢复命令见 [REPORT](REPORT.md)。
+- **HO01** 使用原冻结 Seed 即时重建、逐请求 32 秒保护并保存越界结算。60 秒时窗的最坏耗时限制，备选的另行冻结方案及评分语义见 [REPORT](REPORT.md)。
+- **失败** 原始导入、S1 阻断分类和 HO09 过期状态误判均保留。Mock-exact 原件与技术状态见 [证据](mock-evidence/)。
+- **下一任务** 等待主 Agent 独立裁决。十题原配置不进入真实发送。若接受八题，另行冻结新 Manifest 与预算、核价及独立授权；若保留十题，需解决两个 S1 正式受理阻断。AR-04B HOLD / UNVERIFIED。
