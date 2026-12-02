@@ -12,3 +12,10 @@
 - 冻结提交 3a565daf 在运行前，精确执行 2875189c。旧档 34 个哈希和六组 wire/ledger 核验；初次审计把含独立 source ID 的行摘要当跨臂等价键而误报，改为逐行重算摘要及跨臂比较内容、类型、状态和版本。
 - 六组冻结顺序经正式 SDK Mock。各一答复、无摘要和工具，实际 Provider 0，语义 NOT_RUN。16 个定向校准通过，正式入口在精确 detached worktree 缺批准时拒绝，真实 Claim 未创建。
 - 下一步完成覆盖度、重复性与留出集隔离验证。候选草案见 ADMISSION_DRAFT.md，新增运行证据见 EVIDENCE_HASHES.json。
+
+## P3 已完成
+
+- 冻结十题留出 1e990032。可复现的覆盖审计确认题面无完全重复，实验和评分入口没有导入留出资产，E07 按预定相同题面配对。留出无执行，独立 Fixture 和最终选种待审。
+- 整理严重程度、评分器双向证据、可复现入口和面试证据。REPORT.md 为入口，ADMISSION_DRAFT.md 包含精确 SHA 和复现，COVERAGE_AND_FOLLOWUP.md 包含后续验证。
+- 准入草案依据 2026-12-02 北京时间 DeepSeek 官方路由和费率。实际费授权仍为 USD 0，签发日由独立审阅刷新定价。两个 Context Campaign 无新增发送，AR-04B HOLD / UNVERIFIED。
+- 候选完成后只待远端核对与独立验收。恢复点为当前报告和精确 Execution SHA 2875189c。
