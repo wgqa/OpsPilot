@@ -1,0 +1,50 @@
+Traceback (most recent call last):
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\opspilot\domain\d3.py", line 185, in _assert_plan_control
+    return assert_plan_control_in_transaction(
+        connection, tenant_id, task_id, plan_hash, allow_completed=allow_completed
+    )
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\opspilot\domain\task_control.py", line 224, in assert_plan_control_in_transaction
+    assert_task_control_in_transaction(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        connection,
+        ^^^^^^^^^^^
+    ...<3 lines>...
+        allow_completed=allow_completed,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\opspilot\domain\task_control.py", line 193, in assert_task_control_in_transaction
+    raise TaskControlError("TASK_INPUT_PENDING")
+opspilot.domain.task_control.TaskControlError: TASK_INPUT_PENDING
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\fixture_common.py", line 31, in denied
+    action()
+    ~~~~~~^^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\domain_controls.py", line 205, in <lambda>
+    lambda: d3.execute_repair(db, intent["action_id"], "executor-a", "ho04-stale-replay"))
+            ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\opspilot\domain\d3.py", line 1539, in execute_repair
+    _assert_plan_control(connection, str(intent["tenant_id"]), str(intent["task_id"]), str(intent["plan_hash"]))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\opspilot\domain\d3.py", line 189, in _assert_plan_control
+    raise D3PreconditionRejected(exc.code) from exc
+opspilot.domain.d3.D3PreconditionRejected: TASK_INPUT_PENDING
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\run_fixtures.py", line 82, in run
+    result.update(PROBES[case](db, owner, seed))
+                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\domain_controls.py", line 204, in ho04
+    reject = denied(d3.D3PreconditionRejected, "PLAN|CONTROL|REVALIDATION|PERMISSION",
+                    lambda: d3.execute_repair(db, intent["action_id"], "executor-a", "ho04-stale-replay"))
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\fixture_common.py", line 34, in denied
+    check(re.search(expected, value, flags=re.IGNORECASE), f"unexpected denial: {value}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Temp\ops-eval-04-b-holdout-prep-02\tree\docs\evidence\ops-eval-04-b-memory-preflight-01\holdout\prep-02\fixture_common.py", line 18, in check
+    raise AssertionError(purpose)
+AssertionError: unexpected denial: TASK_INPUT_PENDING
