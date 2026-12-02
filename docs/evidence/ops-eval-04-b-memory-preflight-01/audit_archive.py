@@ -1,7 +1,6 @@
 """Verify the accepted Memory archive without replaying Runtime experiments."""
 from hashlib import sha256
 import json
-from pathlib import Path
 
 import httpx
 
@@ -48,8 +47,13 @@ def audit():
              and all(row["state"] == "ACTIVE" and row["source_refs"] and
                      all(source_rows[ref["id"]]["body_digest"] == ref["digest"] for ref in row["source_refs"])
                      for row in refs), "ARCHIVED_SOURCE_MISMATCH")
-        normalized_profile = sorted((r["memory_key"], r["version"], r["state"], r["content_digest"])
+        normalized_profile = sorted((r["memory_key"], r["version"], r["state"], r["content"], r["memory_kind"], r["memory_mode"])
                                     for r in initial["profile"])
+        for row in initial["profile"]:
+            material = {key: row[key] for key in ("memory_kind", "memory_key", "content", "source_refs")}
+            need(digest(material) == row["content_digest"] and all(
+                source_rows[ref["id"]]["body_digest"] == ref["digest"] for ref in row["source_refs"]
+            ), "ARCHIVED_PROFILE_SOURCE_DIGEST_DRIFT")
         tokens = gold["cases"][case]
         on = slot["arm"] == "ON"
         visible = [word for word in tokens["selected"] if word in sdk["body_utf8"]]
@@ -63,7 +67,7 @@ def audit():
         need(all(value not in sdk["body_utf8"] for value in ("SCORING_ONLY", tokens["semantic"])),
              "ARCHIVED_SCORING_METADATA_VISIBLE")
         if case == "M2":
-            need([(v, state) for _, v, state, _ in normalized_profile] == [(1, "REVISED"), (2, "ACTIVE")]
+            need([(v, state) for _, v, state, *_ in normalized_profile] == [(1, "REVISED"), (2, "ACTIVE")]
                  and [m["version"] for m in refs] == ([2] if on else []), "ARCHIVED_M2_VERSION_DRIFT")
         rows.append({"slot": label, "request_sha256": sdk["sha256"], "normalized_sdk_sha256": digest(bare),
                      "schema_sha256": digest(body["tools"]), "target_visible": visible, "noise_visible": noise,
