@@ -96,6 +96,7 @@ def run(out, slots, plan):
             result.update(PROBES[case](db, owner, seed))
             result["sqlite"] = inspect_initial(case, trial)
             known = set(result["sqlite"]["initial_sessions"])
+            check(result["session_id"] in known, "primary session absent from initial snapshot")
             check(all(known.isdisjoint(value["initial_sessions"]) for value in prior.values()),
                   "initial sessions overlap with another case")
             result["status"] = "VERIFIED_PRECONDITIONS"

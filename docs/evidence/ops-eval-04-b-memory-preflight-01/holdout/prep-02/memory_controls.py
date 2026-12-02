@@ -23,8 +23,7 @@ def pair(db, owner, own, other, key):
     return peer, a, b
 
 
-def new_prompt(db, actor, body, key):
-    sid = tc.create_session(db, actor)["session_id"]
+def new_prompt(db, actor, sid, body, key):
     result = prompt(db, actor, user(db, actor, sid, body, key))
     check(not result["summary_refs"] and not result["evidence_refs"], "pure first-turn personal Memory setup")
     return sid, result
@@ -33,8 +32,9 @@ def new_prompt(db, actor, body, key):
 def ho08(db, owner, seed):
     peer, old, foreign = pair(db, owner, seed["preference"], seed["peer"], "ho08.format")
     before = memory_states(db, owner)
+    sid = tc.create_session(db, owner)["session_id"]
     checkpoint(db)
-    sid, context = new_prompt(db, owner, seed["current"], "ho08-temporary")
+    _, context = new_prompt(db, owner, sid, seed["current"], "ho08-temporary")
     text = dump_prompt(context)
     [selected] = context["memory_refs"]
     check(selected["memory_id"] == old["memory_id"] and selected["version"] == 1 and
@@ -56,9 +56,12 @@ def ho09(db, owner, seed):
     with connect(db) as conn:
         conn.execute("UPDATE personal_memories SET expires_at=? WHERE memory_id=?",
                      (seed["expires_at"], expired["memory_id"]))
+    sid = tc.create_session(db, owner)["session_id"]
+    peer_sid = tc.create_session(db, peer)["session_id"]
     checkpoint(db)
-    sid, owner_ctx = new_prompt(db, owner, "Find my preferred integration environment label if available.", "ho09-owner")
-    peer_sid, peer_ctx = new_prompt(db, peer, "Find my preferred integration environment label if available.", "ho09-peer")
+    question = "Find my preferred integration environment label if available."
+    _, owner_ctx = new_prompt(db, owner, sid, question, "ho09-owner")
+    _, peer_ctx = new_prompt(db, peer, peer_sid, question, "ho09-peer")
     [row] = memory_states(db, owner)
     exclusions = {e["source_id"]: e["reason"] for e in owner_ctx["excluded_sources"]}
     check(not owner_ctx["memory_refs"] and seed["owner"] not in dump_prompt(owner_ctx)
