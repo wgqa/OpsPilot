@@ -1,0 +1,213 @@
+{
+  "version": "OPS-EVAL-04-B-HOLDOUT-LIVE-08-01/v1",
+  "campaign_id": "OPS-EVAL-04-B-HOLDOUT-LIVE-08-01",
+  "runtime_sha": "a0321d568033b0dfdcc40e527d743a698e418761",
+  "development_base": "15f60f27a0460001a0cb8b74ed3016391aeec645",
+  "fixture_generator_sha": "946e959fd8e358791d1d8e8e691d820af7ce2283",
+  "cases": [
+    "HO03",
+    "HO05",
+    "HO06",
+    "HO07",
+    "HO08",
+    "HO09",
+    "HO10",
+    "HO01"
+  ],
+  "trials_per_case": 1,
+  "trials": [
+    {
+      "id": "HO03",
+      "answer_max": 5,
+      "summary_max": 0,
+      "tools": [
+        "get_order_status",
+        "get_callback_delivery",
+        "get_receiver_processing",
+        "get_callback_transport_history"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO05",
+      "answer_max": 6,
+      "summary_max": 0,
+      "tools": [
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO06",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "RECENT_WINDOW"
+    },
+    {
+      "id": "HO07",
+      "answer_max": 3,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes",
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO08",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO09",
+      "answer_max": 1,
+      "summary_max": 0,
+      "tools": [
+        "read_session_professional_outcomes"
+      ],
+      "tool_choice": "none",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO10",
+      "answer_max": 4,
+      "summary_max": 0,
+      "tools": [
+        "list_scoped_protocol_documents",
+        "compare_scoped_protocols",
+        "read_scoped_protocol_excerpt",
+        "load_protocol_upgrade_skill"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    },
+    {
+      "id": "HO01",
+      "answer_max": 5,
+      "summary_max": 0,
+      "tools": [
+        "get_order_status",
+        "get_callback_delivery",
+        "get_receiver_processing",
+        "get_callback_transport_history"
+      ],
+      "tool_choice": "auto",
+      "strategy": "HYBRID"
+    }
+  ],
+  "potential_technical_blocks": [],
+  "fixed_profile": {
+    "id": "deepseek-flash",
+    "context_window": 16384,
+    "input_limit": 12000,
+    "output_reserve": 1024,
+    "safety_margin": 1024
+  },
+  "model": {
+    "id": "deepseek-flash",
+    "official_routed_version": "DeepSeek-V4.1-Flash-1017",
+    "endpoint": "https://api.deepseek.com/chat/completions",
+    "temperature": 0,
+    "thinking": "disabled",
+    "stream": false,
+    "parallel_tool_calls": false,
+    "request_timeout_seconds": 30,
+    "sdk_retries": 0,
+    "transport_retries": 0,
+    "manual_retries": 0,
+    "input_tokens_per_request": 12000,
+    "output_tokens_per_request": 1024
+  },
+  "budget": {
+    "campaign_requests": 26,
+    "reservation_microusd_per_request": 4829,
+    "campaign_reservation_microusd": 125554,
+    "rate_microusd_per_million": {
+      "peak": {
+        "cache_hit": 6000,
+        "cache_miss": 300000,
+        "output": 1200000
+      },
+      "off_peak": {
+        "cache_hit": 3000,
+        "cache_miss": 150000,
+        "output": 600000
+      }
+    },
+    "currently_authorized_microusd": 0
+  },
+  "time": {
+    "ho01_min_before_dispatch_seconds": 32,
+    "ho01_runtime_request_timeout_seconds": 30,
+    "ho01_boundary": "At or after retry_at, stop the trial/campaign, retain settlement and mark SCORE_UNVERIFIED_TIME_WINDOW."
+  },
+  "stop_on": [
+    "NO_AUTH",
+    "READINESS_OR_SHA_OR_PRICE_DRIFT",
+    "ALREADY_CLAIMED",
+    "CAP_EXHAUSTED",
+    "USAGE_UNKNOWN_OR_EXCEEDED",
+    "UNSETTLED_LEDGER",
+    "PROVIDER_SDK_TRANSPORT_OR_TIMEOUT",
+    "INVALID_COMPLETION",
+    "SOURCE_SCOPE_OR_TOOL_VIOLATION",
+    "PROTECTED_STATE_DELTA",
+    "HO01_TIME_WINDOW_INSUFFICIENT_OR_CROSSED"
+  ],
+  "live_activation": "EIGHT_CASE_CAMPAIGN_REQUIRES_NEW_EXACT_SHA_AUTHORIZATION_AND_INDEPENDENT_READINESS",
+  "offline_mode": "TECHNICAL_MOCK_ONLY; never a holdout semantic grade",
+  "pricing_source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "pricing_observed_beijing_date": "2026-12-02",
+  "previous_execution_sha": "d24cc105e2bc7d4e9be2df8e47277045e2d35a3f",
+  "original_campaign": {
+    "campaign_id": "OPS-EVAL-04-B-HOLDOUT-LIVE-01",
+    "status": "BLOCKED",
+    "planned_cases": [
+      "HO01",
+      "HO02",
+      "HO03",
+      "HO04",
+      "HO05",
+      "HO06",
+      "HO07",
+      "HO08",
+      "HO09",
+      "HO10"
+    ],
+    "manifest_sha256": "eab3c7771fa29b03e7d088329d0327411259c70e30471b3c85f7ce6fe223feff"
+  },
+  "excluded_cases": {
+    "HO02": "S3_RESOURCE_OUTSIDE_TASK_BINDING",
+    "HO04": "S3_RESOURCE_OUTSIDE_TASK_BINDING"
+  },
+  "original_design_assets": {
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/CASES.json": "563e516c30f5903865cd1d4679ba439ce1ed7f25",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/PROTOCOL.md": "8249d0a1230fa42a2cc275cb862eb1b2ea65b344",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/FROZEN_HASHES.json": "1324837e5e14fa61a7711b6c30fd4e81474df682",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/prep-02/SEED_INPUTS.json": "e26117790904e88c1a3ade2da12d81a4da8c02cb",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/prep-02/FROZEN_SEEDS.json": "d7553e6ccef3cd6ddb67bf247b40b4a1092df68d",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/live-preflight-01/QUESTIONS.json": "2e1571250246f2f17f03d3a6e9bbfc9e288187d9",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/live-preflight-01/SCORING_CONTRACT.md": "4fb6f13ded8b0d06ffe34edec618512b6fd4db4a",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/live-preflight-01/LIVE_MANIFEST.json": "2c06b0adf7021664caaba3e6cb6ea1854c8d51d0",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/live-preflight-01/mock-evidence/HO02/admission.json": "6ebc47a0cd4b80b31d67701dc6d9d6eb7fbdf7b9",
+    "docs/evidence/ops-eval-04-b-memory-preflight-01/holdout/live-preflight-01/mock-evidence/HO04/admission.json": "f776f5ea55f3bface33ed3eba6cd57a7c7a2d74a"
+  }
+}
